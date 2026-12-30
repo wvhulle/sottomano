@@ -3,6 +3,7 @@ use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
+    glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::StorageGroupKey,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
@@ -10,7 +11,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-use super::HARD_DRIVES_GLYPH;
 use crate::storage_menu::StorageMenu;
 
 impl StorageMenu {
@@ -32,7 +32,7 @@ impl StorageMenu {
                 .map_or_else(|| disk.name.clone(), Clone::clone);
             ShellNotice::new(
                 IndicatorGroupFamily::PhysicalDrive,
-                HARD_DRIVES_GLYPH.into(),
+                Phosphor::HardDrives(Weight::Regular).into(),
                 summary_text,
                 category,
                 GroupMenuMessage::expand_group(StorageGroupKey::Drive(disk.clone()).into()),

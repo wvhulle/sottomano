@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{SectionBody, dictionary_table},
@@ -184,6 +187,10 @@ impl IndicatorNode<MobileModemGroup> for ModemSignal {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Broadcast(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,
@@ -191,7 +198,7 @@ impl IndicatorNode<MobileModemGroup> for ModemSignal {
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {
         status_glyph(
-            Phosphor::Broadcast(Weight::Regular).into(),
+            self.node_glyph(),
             signal_status_look(input.modem),
             config.theme.font.icon_size_px,
         )

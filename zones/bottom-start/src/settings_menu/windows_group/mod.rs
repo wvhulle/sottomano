@@ -55,7 +55,7 @@ pub mod switch_heat_borders;
 pub mod window_styling_controls;
 mod window_styling_update;
 
-use self::window_styling_controls::WindowStylingControls;
+use self::window_styling_controls::{WindowStylingControls, corner_radius_slider, gaps_slider};
 
 const UNWRITTEN_RULES_TITLE: &str = "The compositor rules are not written";
 
@@ -123,6 +123,7 @@ impl Default for WindowsGroup {
                     Box::new(
                         SettingSlider::<WindowsGroup>::new(
                             WindowStylingIndicatorKey::CornerRadius.title(),
+                            &corner_radius_slider(),
                             |_node, input| SliderReading::from(&input.corner_radius),
                         )
                         .failing(unwritten_rules())
@@ -136,6 +137,7 @@ impl Default for WindowsGroup {
                     Box::new(
                         SettingSlider::<WindowsGroup>::new(
                             WindowStylingIndicatorKey::Gaps.title(),
+                            &gaps_slider(),
                             |_node, input| SliderReading::from(&input.gaps),
                         )
                         .failing(unwritten_rules())
@@ -241,6 +243,10 @@ impl GroupNode for WindowsGroup {
         input: SettingsInput<'node>,
     ) -> &'node WindowStylingControls {
         &input.parent_state.shell_settings.windows
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::AppWindow(Weight::Regular).into()
     }
 
     fn headline<'node>(

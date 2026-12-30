@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{gauges::DurationTimeline, popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::{gauges::DurationTimeline, popovers::ControlledValue};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
@@ -210,14 +209,8 @@ impl IndicatorNode<IdlePauseGroups> for IdleTimelineIndicator {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node IdleChainState,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, SettingMessage> {
-        IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ClockCountdown(Weight::Regular).into()
     }
 
     fn value<'node>(

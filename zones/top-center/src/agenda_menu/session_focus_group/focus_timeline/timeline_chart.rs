@@ -15,7 +15,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::{
         Caption, Section, SectionBody, SectionContent, hover_card_figure_payloads::timeline_widget,
     },
@@ -156,6 +159,10 @@ impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ChartBar(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
@@ -167,7 +174,7 @@ impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
             ..StatusLook::default()
         };
         status_glyph(
-            Phosphor::ChartBar(Weight::Regular).into(),
+            self.node_glyph(),
             self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )

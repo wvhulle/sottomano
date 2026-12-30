@@ -13,6 +13,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, ShownIcon},
 };
@@ -225,6 +229,12 @@ impl PanelNode for TrayItemIndicator {
     }
 }
 
+impl TrayItemIndicator {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Tray(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<TrayGroup> for TrayItemIndicator {
     fn state(&self) -> &ChildState {
         &self.state
@@ -239,6 +249,10 @@ impl IndicatorNode<TrayGroup> for TrayItemIndicator {
             ElementVisibility::Shown => Presence::Listed,
             ElementVisibility::Hidden => Presence::Unlisted,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn icon<'node>(

@@ -17,7 +17,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -196,6 +199,10 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
         NodeValue::from(&self.spend).presence(enterprise_presence)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Buildings(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
@@ -203,7 +210,7 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
-            Phosphor::Buildings(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

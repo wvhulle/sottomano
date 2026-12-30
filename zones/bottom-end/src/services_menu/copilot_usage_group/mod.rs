@@ -200,6 +200,10 @@ impl GroupNode for CopilotUsageGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::GitHubCopilot.into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: (),
@@ -209,7 +213,8 @@ impl GroupNode for CopilotUsageGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(SimpleIcon::GitHubCopilot)
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[CopilotUsageKey::MeteredQuota].headline_value(
                 CopilotUsageKey::MeteredQuota,

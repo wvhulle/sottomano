@@ -15,7 +15,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
@@ -158,6 +161,10 @@ impl GroupNode for WindowMenuBarSwitch {
         input.parent_state.menu_bar
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CursorClick(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: SettingsInput<'node>,
@@ -168,7 +175,7 @@ impl GroupNode for WindowMenuBarSwitch {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                Phosphor::CursorClick(Weight::Regular).into(),
+                self.node_glyph(),
                 match input.parent_state.menu_bar.lookup() {
                     MenuLookup::Failed(_) => StatusLook {
                         activity: Activity::Off,

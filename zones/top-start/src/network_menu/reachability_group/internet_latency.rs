@@ -6,8 +6,8 @@ use std::{
     time::Duration,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, Subscription, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
@@ -119,14 +119,8 @@ impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: ReachabilityInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ReachabilityIndicatorMessage> {
-        IconGlyph::from(Phosphor::Timer(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Timer(Weight::Regular).into()
     }
 
     fn value<'node>(

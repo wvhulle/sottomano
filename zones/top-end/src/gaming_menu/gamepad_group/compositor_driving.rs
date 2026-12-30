@@ -19,7 +19,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::Section,
     indicator_keys::controller_indicators::ControllerIndicatorKey,
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
@@ -123,6 +126,10 @@ impl IndicatorNode<ControllerGroup> for CompositorDriving {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::AppWindow(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
@@ -130,7 +137,7 @@ impl IndicatorNode<ControllerGroup> for CompositorDriving {
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
         status_glyph(
-            Phosphor::AppWindow(Weight::Regular).into(),
+            self.node_glyph(),
             StatusLook::from(custody_switch_position(input.custody())),
             config.theme.font.icon_size_px,
         )

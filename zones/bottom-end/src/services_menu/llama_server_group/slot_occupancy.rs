@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -65,6 +68,10 @@ pub struct SlotOccupancy {
 }
 
 impl SlotOccupancy {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Stack(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<SlotOccupancySection, SectionNode<SlotOccupancy>> {
         BTreeMap::from([(
             SlotOccupancySection::Occupancy,
@@ -133,6 +140,10 @@ impl IndicatorNode<LlamaServerGroup> for SlotOccupancy {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
@@ -143,11 +154,7 @@ impl IndicatorNode<LlamaServerGroup> for SlotOccupancy {
             .server
             .get()
             .map_or_else(StatusLook::default, occupancy_look);
-        status_glyph(
-            Phosphor::Stack(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

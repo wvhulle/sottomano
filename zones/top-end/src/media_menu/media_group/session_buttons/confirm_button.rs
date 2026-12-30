@@ -13,13 +13,12 @@ use sottomano_toml_config::Config;
 pub fn configured_confirm_button<'view, Message: 'view + Clone>(
     button: &ConfirmButton,
     config: &Config,
-    idle_glyph: Phosphor,
+    idle_glyph: IconGlyph,
     on_press: Message,
     on_cancel: Message,
 ) -> Element<'view, Message> {
     let size = config.theme.font.icon_size_px;
-    let tinted_icon =
-        |glyph: Phosphor, state: StatusLook| IconGlyph::from(glyph).view(size, state.glyph_color());
+    let tinted_icon = |glyph: IconGlyph, state: StatusLook| glyph.view(size, state.glyph_color());
     let idle_state = StatusLook {
         activity: Activity::Off,
         ..StatusLook::default()
@@ -31,14 +30,14 @@ pub fn configured_confirm_button<'view, Message: 'view + Clone>(
                 idle_state,
             ),
             confirm: tinted_icon(
-                Phosphor::Check(Weight::Bold),
+                Phosphor::Check(Weight::Bold).into(),
                 StatusLook {
                     activity: Activity::Pending,
                     ..StatusLook::default()
                 },
             ),
             cancel: tinted_icon(
-                Phosphor::X(Weight::Regular),
+                Phosphor::X(Weight::Regular).into(),
                 StatusLook {
                     activity: Activity::Off,
                     ..StatusLook::default()

@@ -131,8 +131,6 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
         .collect()
 }
 
-const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
-
 pub struct DriveHealthState {
     pub state: ChildState,
     pub health: LatestSourceValue<DriveHealthSource>,
@@ -230,6 +228,10 @@ impl IndicatorNode<DiskDriveCard> for DriveHealthState {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Thermometer(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,
@@ -244,7 +246,8 @@ impl IndicatorNode<DiskDriveCard> for DriveHealthState {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
+        self.node_glyph()
+            .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(

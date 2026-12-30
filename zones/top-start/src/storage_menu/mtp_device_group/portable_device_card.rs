@@ -90,6 +90,10 @@ impl Display for PortableDeviceCard {
 }
 
 impl PortableDeviceCard {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::DeviceTablet(Weight::Regular).into()
+    }
+
     #[must_use]
     pub fn new(device: PortableMediaDevice) -> Self {
         Self {
@@ -161,7 +165,11 @@ impl GroupNode for PortableDeviceCard {
             ListedIndicator::from(
                 &DeviceAccess::default() as &dyn IndicatorNode<PortableDeviceCard>
             ),
-            ListedIndicator::discovered("Each storage", StorageSpace::listed_sections()),
+            ListedIndicator::discovered(
+                StorageSpace::discovered_glyph(),
+                "Each storage",
+                StorageSpace::listed_sections(),
+            ),
         ]
     }
 
@@ -176,6 +184,10 @@ impl GroupNode for PortableDeviceCard {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: StorageInput<'node>,
@@ -185,7 +197,8 @@ impl GroupNode for PortableDeviceCard {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(match &self.device.storage_access {
                 DeviceStorageAccess::Unlocked(storages) => {

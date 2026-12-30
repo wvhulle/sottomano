@@ -51,8 +51,6 @@ use super::{
     speech_model::model_load_error_rows,
 };
 
-const DICTATION_GLYPH: Phosphor = Phosphor::UserSound(Weight::Regular);
-
 const fn phase_text(phase: &DictationPhase) -> &'static str {
     match phase {
         DictationPhase::LoadingModel => "loading the speech model",
@@ -337,6 +335,10 @@ impl IndicatorNode<VoiceDictationGroup> for DictationPhaseSwitch {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::UserSound(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
@@ -350,7 +352,7 @@ impl IndicatorNode<VoiceDictationGroup> for DictationPhaseSwitch {
                 phase_look(&dictation.phase),
                 size,
             ),
-            None => IconGlyph::from(DICTATION_GLYPH).view(size, text_color),
+            None => self.node_glyph().view(size, text_color),
         }
     }
     fn value<'node>(

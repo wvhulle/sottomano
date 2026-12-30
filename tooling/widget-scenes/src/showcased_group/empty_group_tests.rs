@@ -14,7 +14,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 use super::{MenuSeed, ShowcasedMenus};
 use crate::showcase_program::booting_clock;
 
-fn unfed_menu_families(
+fn menu_families_without_readings(
     topic: MenuPath,
     families: Vec<IndicatorGroupFamily>,
     group_menus: &NodeStates,
@@ -43,8 +43,8 @@ fn unfed_menu_families(
     .collect()
 }
 
-fn unfed_podman_families(group_menus: &NodeStates) -> Vec<IndicatorGroupFamily> {
-    unfed_menu_families(
+fn podman_families_without_readings(group_menus: &NodeStates) -> Vec<IndicatorGroupFamily> {
+    menu_families_without_readings(
         MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Virtualization)),
         vec![IndicatorGroupFamily::PodmanEngines],
         group_menus,
@@ -53,7 +53,7 @@ fn unfed_podman_families(group_menus: &NodeStates) -> Vec<IndicatorGroupFamily> 
 
 #[test]
 fn a_group_without_indicators_stays_out_of_the_menu_by_default() {
-    assert!(unfed_podman_families(&NodeStates::default()).is_empty());
+    assert!(podman_families_without_readings(&NodeStates::default()).is_empty());
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn showing_empty_groups_lists_a_group_without_indicators() {
     let mut group_menus = NodeStates::default();
     group_menus.empty_group_listing = EmptyGroupListing::Shown;
     assert_eq!(
-        unfed_podman_families(&group_menus),
+        podman_families_without_readings(&group_menus),
         [IndicatorGroupFamily::PodmanEngines]
     );
 }
@@ -69,7 +69,7 @@ fn showing_empty_groups_lists_a_group_without_indicators() {
 #[test]
 fn a_group_with_unread_indicators_is_not_empty() {
     assert_eq!(
-        unfed_menu_families(
+        menu_families_without_readings(
             MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::Hardware)),
             vec![IndicatorGroupFamily::Compute],
             &NodeStates::default(),

@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -38,10 +41,6 @@ pub struct UsbCable {
 }
 
 impl UsbCable {
-    fn glyph() -> Phosphor {
-        Phosphor::Usb(Weight::Regular)
-    }
-
     fn status_look(&self) -> StatusLook {
         match self.role {
             UsbCableRole::InputAndCharging => StatusLook::default(),
@@ -177,6 +176,10 @@ impl IndicatorNode<ControllerGroup> for UsbCableConnection {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Usb(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
@@ -187,11 +190,7 @@ impl IndicatorNode<ControllerGroup> for UsbCableConnection {
             Some(role) => UsbCable { role }.status_look(),
             None => StatusLook::default(),
         };
-        status_glyph(
-            UsbCable::glyph().into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
     fn value<'node>(
         &'node self,

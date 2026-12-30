@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::widget::Space;
 use situo_location_proxy::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
@@ -281,14 +281,8 @@ impl IndicatorNode<LocationGroup> for RadioEstimate {
             })
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node LatestSourceValue<LocationUpdateSource>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Infallible> {
-        IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Broadcast(Weight::Regular).into()
     }
 
     fn value<'node>(

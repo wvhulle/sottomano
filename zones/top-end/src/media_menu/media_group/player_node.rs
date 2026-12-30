@@ -35,6 +35,12 @@ use super::{
 };
 use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 
+impl PlayerGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::MusicNotes(Weight::Regular).into()
+    }
+}
+
 impl GroupNode for PlayerGroup {
     type Parent = MediaMenu;
 
@@ -60,6 +66,10 @@ impl GroupNode for PlayerGroup {
             readings: &self.readings,
             desktop_entries: input.desktop_entries,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn headline<'node>(
@@ -97,12 +107,12 @@ impl GroupNode for PlayerGroup {
         let icon = match player_input.media.get() {
             Some(media) => {
                 let glyph = match SimpleIcon::titled(&media.identity) {
-                    Some(brand_icon) => IconGlyph::from(brand_icon),
-                    None => IconGlyph::from(Phosphor::MusicNotes(Weight::Regular)),
+                    Some(brand_icon) => brand_icon.into(),
+                    None => self.node_glyph(),
                 };
                 status_glyph(glyph, playback_state(media), size)
             }
-            None => IconGlyph::from(Phosphor::MusicNotes(Weight::Regular)).view(size, text_color),
+            None => self.node_glyph().view(size, text_color),
         };
         let progress = NodeValue::from(player_input.media).view(config, |media| {
             match media.progress.fraction(media.status, clock.instant) {

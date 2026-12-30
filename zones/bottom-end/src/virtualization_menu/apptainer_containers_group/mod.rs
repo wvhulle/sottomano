@@ -109,7 +109,7 @@ impl ContainerFamily for ApptainerFamily {
         does: "stop the container",
     }];
 
-    fn group_glyph() -> IconGlyph {
+    fn discovered_glyph() -> IconGlyph {
         Phosphor::Flask(Weight::Regular).into()
     }
 

@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent},
         latest_source_value::LatestSourceValue,
@@ -128,6 +131,10 @@ impl IndicatorNode<DiscoveryGroup> for DiscoveryFailure {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::GameController(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _discovery: &'node DiscoveryReading,
@@ -135,7 +142,7 @@ impl IndicatorNode<DiscoveryGroup> for DiscoveryFailure {
         _clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
-            Phosphor::GameController(Weight::Regular).into(),
+            self.node_glyph(),
             FAILED_LOOK,
             config.theme.font.icon_size_px,
         )

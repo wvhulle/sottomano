@@ -219,6 +219,12 @@ impl PanelNode for CapturingApp {
     }
 }
 
+impl CapturingApp {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Record(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<CaptureGroup> for CapturingApp {
     fn state(&self) -> &ChildState {
         &self.state
@@ -226,6 +232,10 @@ impl IndicatorNode<CaptureGroup> for CapturingApp {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn icon<'node>(

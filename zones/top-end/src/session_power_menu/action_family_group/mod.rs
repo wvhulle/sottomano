@@ -213,6 +213,10 @@ impl GroupNode for ActionFamilyGroup {
         input
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        family_icon(self.family)
+    }
+
     fn headline<'node>(
         &'node self,
         input: PowerMenuReadings<'node>,

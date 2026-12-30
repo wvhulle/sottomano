@@ -120,6 +120,15 @@ impl PanelNode for UndiscoveredStorageGroup {
     }
 }
 
+impl UndiscoveredStorageGroup {
+    const fn storage_glyph(&self) -> Phosphor {
+        match self.storage {
+            UndiscoveredStorage::Filesystems => Phosphor::Archive(Weight::Regular),
+            UndiscoveredStorage::Drives => Phosphor::Cylinder(Weight::Regular),
+        }
+    }
+}
+
 impl GroupNode for UndiscoveredStorageGroup {
     type Parent = StorageMenu;
 
@@ -135,6 +144,10 @@ impl GroupNode for UndiscoveredStorageGroup {
         input
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.storage_glyph().into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: StorageInput<'node>,
@@ -142,10 +155,7 @@ impl GroupNode for UndiscoveredStorageGroup {
         _clock: Clock,
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
-        let glyph = match self.storage {
-            UndiscoveredStorage::Filesystems => Phosphor::Archive(Weight::Regular),
-            UndiscoveredStorage::Drives => Phosphor::Cylinder(Weight::Regular),
-        };
+        let glyph = self.storage_glyph();
         GroupHeadline {
             title: self.to_string(),
             icon: IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color),

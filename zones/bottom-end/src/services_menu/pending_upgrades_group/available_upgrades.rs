@@ -5,7 +5,6 @@ use std::{
     ops::Index,
 };
 
-use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
@@ -110,14 +109,8 @@ impl IndicatorNode<PendingUpgradesGroup> for AvailableUpgrades {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: PendingUpgradesInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, FirmwareInstallMessage> {
-        IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowCircleUp(Weight::Regular).into()
     }
 
     fn pinned_view<'node>(

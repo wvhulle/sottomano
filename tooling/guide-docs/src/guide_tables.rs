@@ -9,6 +9,8 @@ use sottomano_surfaces::menu_handles::{
     menu_paths::{BottomMenuPath, MenuPath, TopMenuPath},
 };
 
+use crate::icon_files::icon_tag;
+
 fn unique_texts<'text>(texts: impl IntoIterator<Item = &'text str>) -> Vec<&'text str> {
     texts.into_iter().fold(Vec::new(), |mut unique, text| {
         if !unique.contains(&text) {
@@ -55,7 +57,7 @@ fn table_row(cells: &[&str]) -> String {
 
 fn indicator_row(indicator: &ListedIndicator) -> String {
     table_row(&[
-        &indicator.title,
+        &format!("{}{}", icon_tag(indicator.glyph), indicator.title),
         &press_cell(&indicator.press_actions),
         &unique_texts(indicator.section_titles.iter().copied()).join(", "),
     ])
@@ -93,12 +95,17 @@ impl From<MenuPath> for PanelPlace {
     }
 }
 
+pub fn menu_page_stem(menu: &ListedMenu) -> String {
+    MenuLabel::from(menu.path).title.to_lowercase()
+}
+
 pub fn menu_page_name(menu: &ListedMenu) -> String {
-    format!("{}.md", MenuLabel::from(menu.path).title.to_lowercase())
+    format!("{}.md", menu_page_stem(menu))
 }
 
 fn menu_row(menu: &ListedMenu) -> String {
     let place = PanelPlace::from(menu.path);
+    let menu_label = MenuLabel::from(menu.path);
     let group_titles: Vec<&str> = menu
         .groups
         .iter()
@@ -106,8 +113,9 @@ fn menu_row(menu: &ListedMenu) -> String {
         .collect();
     table_row(&[
         &format!(
-            "[{}]({})",
-            MenuLabel::from(menu.path).title,
+            "{}[{}]({})",
+            icon_tag(menu_label.glyph.into()),
+            menu_label.title,
             menu_page_name(menu)
         ),
         place.panel,

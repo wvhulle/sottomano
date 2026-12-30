@@ -1,10 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
     KeyedGroupMessage, MenuGroup, settle_discovered_groups,
 };
-use sottomano_surfaces::{
-    glyph_icons::phosphor::{Phosphor, Weight},
-    menu_handles::menu_group_keys::StorageGroupKey,
-};
+use sottomano_surfaces::menu_handles::menu_group_keys::StorageGroupKey;
 
 pub use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
 use super::{
@@ -18,7 +15,6 @@ mod snapshot_deletion;
 mod subvolume_usage;
 
 const BCACHEFS_FS_TYPE: &str = "bcachefs";
-const SUBVOLUME_USAGE_GLYPH: Phosphor = Phosphor::FolderSimple(Weight::Regular);
 
 impl From<KeyedGroupMessage<StorageGroupKey, FilesystemMessage>> for StorageMenuMessage {
     fn from(keyed: KeyedGroupMessage<StorageGroupKey, FilesystemMessage>) -> Self {

@@ -204,12 +204,17 @@ impl GroupNode for VpnTunnelsGroup {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                Phosphor::Path(Weight::Regular).into(),
                 "Each WireGuard tunnel",
                 WireguardTunnel::listed_sections(),
             )
             .pressed(&WireguardTunnel::listed_presses()),
-            ListedIndicator::discovered("Each VPN connection", VpnConnectionRow::listed_sections())
-                .pressed(&VpnConnectionRow::listed_presses()),
+            ListedIndicator::discovered(
+                VpnConnectionRow::discovered_glyph(),
+                "Each VPN connection",
+                VpnConnectionRow::listed_sections(),
+            )
+            .pressed(&VpnConnectionRow::listed_presses()),
         ]
     }
 
@@ -225,6 +230,10 @@ impl GroupNode for VpnTunnelsGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ShieldCheck(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -233,7 +242,8 @@ impl GroupNode for VpnTunnelsGroup {
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         let _input = self.child_input(input);
-        let icon = IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
+        let icon = self
+            .node_glyph()
             .view(config.theme.font.icon_size_px, text_color);
         GroupHeadline {
             title: self.to_string(),

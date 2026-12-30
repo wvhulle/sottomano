@@ -23,7 +23,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
@@ -217,6 +220,12 @@ impl PanelNode for BacklightSlider {
     }
 }
 
+impl BacklightSlider {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Sun(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<MonitorGroup> for BacklightSlider {
     fn state(&self) -> &ChildState {
         &self.state
@@ -224,6 +233,10 @@ impl IndicatorNode<MonitorGroup> for BacklightSlider {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn icon<'node>(

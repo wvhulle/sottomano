@@ -259,6 +259,10 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Lightning(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
@@ -270,14 +274,12 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
             .indicator()
             .recovery
             .shown_look(flow_look(input, config), clock);
-        IconGlyph::from(
-            match power_draw(&input.readings.battery, &input.readings.profile) {
-                Some(draw) if draw.connection().feeds_from_charger() => {
-                    Phosphor::PlugCharging(Weight::Regular)
-                }
-                Some(_) | None => Phosphor::Lightning(Weight::Regular),
-            },
-        )
+        match power_draw(&input.readings.battery, &input.readings.profile) {
+            Some(draw) if draw.connection().feeds_from_charger() => {
+                Phosphor::PlugCharging(Weight::Regular).into()
+            }
+            Some(_) | None => self.node_glyph(),
+        }
         .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

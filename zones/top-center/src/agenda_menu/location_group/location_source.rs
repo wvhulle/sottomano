@@ -5,13 +5,17 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::widget::Space;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -22,7 +26,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 
-use super::{LOCATION_GLYPH, LocationGroup};
+use super::LocationGroup;
 
 pub struct LocationSource {
     pub state: ChildState,
@@ -101,13 +105,8 @@ impl IndicatorNode<LocationGroup> for LocationSource {
         NodeValue::from(input).presence(|_| Presence::Unlisted)
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node LatestSourceValue<LocationUpdateSource>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Infallible> {
-        LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::MapPin(Weight::Regular).into()
     }
 
     fn value<'node>(

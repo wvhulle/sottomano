@@ -92,8 +92,12 @@ impl MenuNode for HardwareMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<GpuCard>(IndicatorGroupFamily::Gpu, &gpu_indicators())
-                .with_discovered(GpuCard::discovered_indicators()),
+            ListedGroup::discovered::<GpuCard>(
+                IndicatorGroupFamily::Gpu,
+                GpuCard::discovered_glyph(),
+                &gpu_indicators(),
+            )
+            .with_discovered(GpuCard::discovered_indicators()),
         ]
     }
 

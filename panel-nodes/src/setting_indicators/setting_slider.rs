@@ -12,7 +12,8 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, shell_theme::engaged_looks::status_glyph,
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_toml_config::Config;
 
@@ -51,6 +52,7 @@ pub type SliderSource<Group> = for<'node> fn(
 pub struct SettingSlider<Group: PanelNode<ChildMessage = SettingMessage> + 'static> {
     pub state: ChildState,
     pub title: &'static str,
+    pub glyph: IconGlyph,
     pub presence: SettingPresence<Group>,
     pub reading: SliderSource<Group>,
     pub sections: BTreeMap<SettingSection, SectionNode<SettingSlider<Group>>>,
@@ -58,7 +60,11 @@ pub struct SettingSlider<Group: PanelNode<ChildMessage = SettingMessage> + 'stat
 }
 
 impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> SettingSlider<Group> {
-    pub fn new(title: &'static str, reading: SliderSource<Group>) -> Self {
+    pub fn new(
+        title: &'static str,
+        default_slider: &SliderControl,
+        reading: SliderSource<Group>,
+    ) -> Self {
         let scrolls = PressNode {
             gesture: MouseGesture::Scroll,
             does: "change the value",
@@ -71,6 +77,7 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> SettingSlider<Gr
         Self {
             state: ChildState::default(),
             title,
+            glyph: default_slider.effective_icon(),
             presence: |_input| Presence::Listed,
             reading,
             sections: BTreeMap::from([(
@@ -168,6 +175,10 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
 
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         (self.presence)(input)
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.glyph
     }
 
     fn icon<'node>(

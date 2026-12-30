@@ -149,6 +149,10 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Gauge(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
@@ -163,7 +167,7 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(Phosphor::Gauge(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

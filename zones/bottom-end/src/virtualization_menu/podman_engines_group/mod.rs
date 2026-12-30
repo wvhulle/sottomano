@@ -186,6 +186,7 @@ impl GroupNode for PodmanEnginesGroup {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                EngineContainerIndicator::discovered_glyph(),
                 "Each container",
                 EngineContainerIndicator::listed_sections(),
             )
@@ -199,6 +200,10 @@ impl GroupNode for PodmanEnginesGroup {
 
     fn child_input(&self, (): ()) {}
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::Podman.into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -208,7 +213,8 @@ impl GroupNode for PodmanEnginesGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::SimpleIcon(SimpleIcon::Podman)
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

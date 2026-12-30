@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -197,6 +200,10 @@ impl IndicatorNode<OpenRouterCreditGroup> for StrictBudget {
         NodeValue::from(&self.budget).presence(strict_budget_panel_visibility)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Wallet(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: OpenRouterCreditInput<'node>,
@@ -204,7 +211,7 @@ impl IndicatorNode<OpenRouterCreditGroup> for StrictBudget {
         clock: Clock,
     ) -> Element<'node, OpenRouterIndicatorMessage> {
         status_glyph(
-            Phosphor::Wallet(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

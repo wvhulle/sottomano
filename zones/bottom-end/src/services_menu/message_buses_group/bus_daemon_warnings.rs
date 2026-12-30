@@ -12,7 +12,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -162,6 +165,10 @@ impl IndicatorNode<MessageBusesGroup> for BusDaemonWarnings {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::WarningCircle(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node MessageBusReadings,
@@ -169,7 +176,7 @@ impl IndicatorNode<MessageBusesGroup> for BusDaemonWarnings {
         _clock: Clock,
     ) -> Element<'node, BusReconnectMessage> {
         status_glyph(
-            Phosphor::WarningCircle(Weight::Regular).into(),
+            self.node_glyph(),
             input.warnings_look(),
             config.theme.font.icon_size_px,
         )

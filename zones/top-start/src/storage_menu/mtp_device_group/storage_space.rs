@@ -36,6 +36,10 @@ pub struct StorageSpace {
 }
 
 impl StorageSpace {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::HardDrive(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<StorageSpaceSection, SectionNode<StorageSpace>> {
         BTreeMap::from([
             (
@@ -126,13 +130,17 @@ impl IndicatorNode<PortableDeviceCard> for StorageSpace {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::HardDrive(Weight::Regular)).view(
+        self.node_glyph().view(
             config.theme.font.icon_size_px,
             StatusLook::default().glyph_color(),
         )

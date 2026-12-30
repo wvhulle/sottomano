@@ -155,6 +155,10 @@ impl IndicatorNode<PortableDeviceCard> for DeviceLock {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Lock(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
@@ -165,7 +169,7 @@ impl IndicatorNode<PortableDeviceCard> for DeviceLock {
             activity: Activity::Off,
             ..StatusLook::default()
         };
-        IconGlyph::from(Phosphor::Lock(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
@@ -250,6 +254,10 @@ impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::LockKey(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
@@ -260,7 +268,7 @@ impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
             severity: Severity::Warning,
             ..StatusLook::default()
         };
-        IconGlyph::from(Phosphor::LockKey(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

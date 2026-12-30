@@ -13,6 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     shell_theme::{engaged_looks::status_glyph, themed_text::panel_text},
 };
 use sottomano_system_commands::incus_instances::change_instance_state;
@@ -135,6 +136,10 @@ impl IndicatorNode<IncusInstancesGroup> for IncusInstanceIndicator {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.record.glyph()
     }
 
     fn icon<'node>(

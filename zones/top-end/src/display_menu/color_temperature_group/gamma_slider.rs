@@ -22,7 +22,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -51,6 +54,13 @@ impl GammaSetting {
         match self {
             GammaSetting::Warmth => "Warmth",
             GammaSetting::Dimming => "Screen dimming",
+        }
+    }
+
+    pub(super) const fn glyph(self) -> Phosphor {
+        match self {
+            GammaSetting::Warmth => Phosphor::ThermometerSimple(Weight::Regular),
+            GammaSetting::Dimming => Phosphor::CircleHalf(Weight::Regular),
         }
     }
 
@@ -166,6 +176,10 @@ impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
         gamma_presence(&input.readings.gamma)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.setting.glyph().into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
@@ -233,7 +247,7 @@ pub(super) fn warmth_slider() -> SliderControl {
     SliderControl::new(
         GammaSetting::Warmth.title(),
         WARMTH_RANGE,
-        Phosphor::ThermometerSimple(Weight::Regular),
+        GammaSetting::Warmth.glyph(),
     )
     .scroll_step(WARMTH_STEP)
     .slider_step(WARMTH_STEP)

@@ -21,6 +21,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         glyph_button::glyph_button,
+        icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
@@ -255,6 +256,12 @@ impl PanelNode for AppLauncher {
     }
 }
 
+impl AppLauncher {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::AppWindow(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<CategoryGroup> for AppLauncher {
     fn state(&self) -> &ChildState {
         &self.state
@@ -262,6 +269,10 @@ impl IndicatorNode<CategoryGroup> for AppLauncher {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn icon<'node>(

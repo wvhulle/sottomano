@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -149,6 +152,10 @@ impl IndicatorNode<EthernetPortGroup> for PortConnection {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ToggleRight(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,
@@ -157,11 +164,11 @@ impl IndicatorNode<EthernetPortGroup> for PortConnection {
     ) -> Element<'node, EthernetIndicatorMessage> {
         let link_state = input.port.link_state;
         let glyph = match link_state {
-            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+            LinkPhase::Up => self.node_glyph(),
+            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular).into(),
         };
         status_glyph(
-            glyph.into(),
+            glyph,
             StatusLook::from(link_state),
             config.theme.font.icon_size_px,
         )

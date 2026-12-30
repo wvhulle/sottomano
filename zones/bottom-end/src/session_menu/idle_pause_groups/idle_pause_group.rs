@@ -178,6 +178,10 @@ impl GroupNode for IdlePauseGroups {
         input.chain_state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Moon(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: SessionInput<'node>,
@@ -188,7 +192,7 @@ impl GroupNode for IdlePauseGroups {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                IconGlyph::from(Phosphor::Moon(Weight::Regular)),
+                self.node_glyph(),
                 input.chain_state.headline_state(),
                 config.theme.font.icon_size_px,
             ),

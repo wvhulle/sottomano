@@ -40,8 +40,6 @@ use sottomano_toml_config::{
 
 use super::{PowerGroup, PowerIndicatorMessage, PowerInput, charger_connection::ChargerConnection};
 
-pub(super) const BATTERY_CHARGE_GLYPH: Phosphor = Phosphor::BatteryFull(Weight::Regular);
-
 pub fn battery_section(battery: &Battery) -> SectionBody {
     SectionBody::from(dictionary_table(
         [
@@ -165,6 +163,10 @@ impl IndicatorNode<PowerGroup> for BatteryCharge {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::BatteryFull(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
@@ -176,7 +178,7 @@ impl IndicatorNode<PowerGroup> for BatteryCharge {
                 ChargerConnection::from(battery).battery_glyph(battery.capacity),
                 battery_look(battery, config.panel_menus.hardware.power.charge),
             ),
-            None => (IconGlyph::from(BATTERY_CHARGE_GLYPH), StatusLook::default()),
+            None => (self.node_glyph(), StatusLook::default()),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
         glyph.view(config.theme.font.icon_size_px, look.glyph_color())

@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -23,6 +22,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::model_spend_ranking_table::ModelSpendRanking;
+
 const MOST_USED_MODEL_NAME: &str = "Most used model";
 
 const MOST_USED_SPEND_NAME: &str = "Most used model spend";
@@ -139,14 +139,8 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: Group::ChildInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Group::ChildMessage> {
-        IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Sparkle(Weight::Regular).into()
     }
 
     fn value<'node>(
@@ -252,14 +246,8 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: Group::ChildInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Group::ChildMessage> {
-        IconGlyph::from(Phosphor::Coins(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Coins(Weight::Regular).into()
     }
 
     fn value<'node>(

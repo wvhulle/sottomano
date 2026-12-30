@@ -20,7 +20,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
@@ -35,16 +38,13 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::speech_runtime_section::{
-    idle_runtime_glyph, speech_runtime_glyph, speech_runtime_section,
-};
+use self::speech_runtime_section::{speech_runtime_brand, speech_runtime_section};
 use super::{
     VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage, loaded_engine_section,
 };
 
 pub(super) const SPEECH_RUNTIME: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Speech runtime"),
-    icon: Phosphor::Engine(Weight::Regular),
     presses: SwitchPresses {
         turning_on: "load the speech model and the input method so dictation can start",
         turning_off: "stop dictation, unload the speech model and free the GPU",
@@ -151,6 +151,10 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Engine(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
@@ -159,7 +163,8 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
     ) -> Element<'node, VoiceIndicatorMessage> {
         let glyph = input
             .loaded_engine()
-            .map_or_else(idle_runtime_glyph, speech_runtime_glyph);
+            .and_then(speech_runtime_brand)
+            .map_or_else(|| self.node_glyph(), IconGlyph::from);
         let look = match input
             .speech_runtime
             .switch_indicator(readiness(&input.dictation))

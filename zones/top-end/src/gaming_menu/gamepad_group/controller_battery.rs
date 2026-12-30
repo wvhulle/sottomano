@@ -16,7 +16,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -193,6 +196,14 @@ impl IndicatorNode<ControllerGroup> for ControllerBatteryCharge {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        ControllerBattery {
+            power: GamepadPower::NoBattery,
+        }
+        .glyph()
+        .into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,

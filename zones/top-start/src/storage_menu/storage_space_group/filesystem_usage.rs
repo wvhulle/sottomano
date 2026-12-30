@@ -167,6 +167,10 @@ impl IndicatorNode<FilesystemCard> for FilesystemSpace {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Folders(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,
@@ -178,7 +182,7 @@ impl IndicatorNode<FilesystemCard> for FilesystemSpace {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(Phosphor::Folders(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

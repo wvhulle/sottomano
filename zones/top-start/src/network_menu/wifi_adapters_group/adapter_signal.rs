@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -210,6 +213,10 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::WifiHigh(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
@@ -217,7 +224,7 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
         _clock: Clock,
     ) -> Element<'node, WifiIndicatorMessage> {
         status_glyph(
-            Phosphor::WifiHigh(Weight::Regular).into(),
+            self.node_glyph(),
             signal_status_look(input),
             config.theme.font.icon_size_px,
         )

@@ -8,7 +8,6 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
@@ -29,7 +28,6 @@ use sottomano_system_readings::{
 
 pub const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("llama-server"),
-    icon: Phosphor::PlugsConnected(Weight::Regular),
     presses: SwitchPresses {
         turning_on: "start llama-server; models load on their first request",
         turning_off: "stop llama-server and free the memory its models hold",

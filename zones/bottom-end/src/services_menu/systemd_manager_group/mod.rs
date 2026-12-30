@@ -15,7 +15,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
@@ -251,6 +254,10 @@ impl GroupNode for SystemdManagerGroup {
         self.readings.input(&self.state)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Speedometer(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -261,7 +268,7 @@ impl GroupNode for SystemdManagerGroup {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                Phosphor::Speedometer(Weight::Regular).into(),
+                self.node_glyph(),
                 match self.readings.boot.get() {
                     Some(_) => StatusLook::default(),
                     None => StatusLook {

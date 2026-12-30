@@ -183,6 +183,10 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Gauge(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
@@ -197,7 +201,7 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
             Some(_) | None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(Phosphor::Gauge(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

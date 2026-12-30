@@ -14,7 +14,7 @@ use sottomano_toml_config::{Config, panel_menus::agenda_menu::focus_session::Foc
 
 use super::{
     SessionFocusMessage, SessionFocusState, WarningSnooze,
-    daily_totals::DailyTotalsGauge,
+    daily_totals_gauge::DailyTotalsGauge,
     focus_tracker::{FocusTracker, TrackerMessage},
 };
 

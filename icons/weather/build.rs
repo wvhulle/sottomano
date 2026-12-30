@@ -15,13 +15,20 @@ fn main() {
 fn generate(assets_dir: &Path) -> String {
     let mut variants = String::new();
     let mut svg_arms = String::new();
+    let mut slug_arms = String::new();
     for slug in svg_slugs(assets_dir) {
-        let variant = pascal_case(slug.strip_prefix("wi-").unwrap_or(&slug));
+        let weather_slug = slug.strip_prefix("wi-").unwrap_or(&slug);
+        let variant = pascal_case(weather_slug);
         writeln!(variants, "    {variant},").unwrap();
         writeln!(
             svg_arms,
             "            WeatherSvg::{variant} => include_bytes!(\"{}\"),",
             assets_dir.join(format!("{slug}.svg")).display()
+        )
+        .unwrap();
+        writeln!(
+            slug_arms,
+            "            WeatherSvg::{variant} => {weather_slug:?},"
         )
         .unwrap();
     }
@@ -36,6 +43,13 @@ impl WeatherSvg {{
     pub const fn svg_data(self) -> &'static [u8] {{
         match self {{
 {svg_arms}        }}
+    }}
+
+    #[must_use]
+    #[allow(clippy::too_many_lines)]
+    pub const fn slug(self) -> &'static str {{
+        match self {{
+{slug_arms}        }}
     }}
 }}
 "

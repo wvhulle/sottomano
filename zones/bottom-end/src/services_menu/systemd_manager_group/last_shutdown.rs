@@ -20,7 +20,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -42,8 +45,6 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{SystemdIndicatorMessage, SystemdInput, SystemdManagerGroup};
-
-const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);
 
 fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
     let cells = match &unit_stop.outcome {
@@ -192,6 +193,10 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
         NodeValue::from(&self.shutdown).presence(|_shutdown| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Power(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
@@ -199,7 +204,7 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
-            LAST_SHUTDOWN_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

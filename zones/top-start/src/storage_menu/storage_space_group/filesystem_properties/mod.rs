@@ -76,6 +76,18 @@ impl Display for FilesystemProperty {
 }
 
 impl FilesystemProperty {
+    const fn glyph(self) -> Phosphor {
+        match self {
+            FilesystemProperty::Mount => Phosphor::HardDrive(Weight::Regular),
+            FilesystemProperty::Volume => Phosphor::IdentificationCard(Weight::Regular),
+            FilesystemProperty::Inodes => Phosphor::Files(Weight::Regular),
+            FilesystemProperty::MetadataRoom => Phosphor::TreeStructure(Weight::Regular),
+            FilesystemProperty::Compression => Phosphor::ArrowsInSimple(Weight::Regular),
+            FilesystemProperty::Ext4Errors => Phosphor::WarningCircle(Weight::Regular),
+            FilesystemProperty::Ext4Writes => Phosphor::PencilSimple(Weight::Regular),
+        }
+    }
+
     fn row(self, usage: &FilesystemUsage) -> Option<FilesystemPropertyIndicator<'_>> {
         match (self, &usage.filesystem) {
             (FilesystemProperty::Mount, _) => {
@@ -142,22 +154,6 @@ enum FilesystemPropertyIndicator<'view> {
 }
 
 impl FilesystemPropertyIndicator<'_> {
-    fn glyph(&self) -> Phosphor {
-        match self {
-            FilesystemPropertyIndicator::Mount(_) => Phosphor::HardDrive(Weight::Regular),
-            FilesystemPropertyIndicator::Volume(_) => Phosphor::IdentificationCard(Weight::Regular),
-            FilesystemPropertyIndicator::Inodes(_) => Phosphor::Files(Weight::Regular),
-            FilesystemPropertyIndicator::MetadataRoom(_) => {
-                Phosphor::TreeStructure(Weight::Regular)
-            }
-            FilesystemPropertyIndicator::Compression(_) => {
-                Phosphor::ArrowsInSimple(Weight::Regular)
-            }
-            FilesystemPropertyIndicator::Ext4Errors(_) => Phosphor::WarningCircle(Weight::Regular),
-            FilesystemPropertyIndicator::Ext4Writes(_) => Phosphor::PencilSimple(Weight::Regular),
-        }
-    }
-
     fn value_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
         let locale = config.calendar.locale;
         let label = |text: String| -> Element<'node, Message> {
@@ -303,6 +299,10 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.property.glyph().into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,
@@ -310,7 +310,7 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
-            Some(property_row) => IconGlyph::from(property_row.glyph()).view(
+            Some(property_row) => IconGlyph::from(self.property.glyph()).view(
                 config.theme.font.icon_size_px,
                 self.state
                     .indicator()

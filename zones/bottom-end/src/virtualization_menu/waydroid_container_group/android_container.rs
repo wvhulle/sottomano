@@ -19,7 +19,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::combined_section,
@@ -45,7 +48,6 @@ use crate::virtualization_menu::guest_power::power_switched;
 
 pub(super) const CONTAINER_SWITCH_FACE: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Android container"),
-    icon: Phosphor::Package(Weight::Regular),
     presses: SwitchPresses {
         turning_on: "start the Android container",
         turning_off: "stop the Android container",
@@ -154,6 +156,10 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidContainer {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Package(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node WaydroidReadings,
@@ -167,11 +173,7 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidContainer {
                 ..StatusLook::default()
             },
         };
-        status_glyph(
-            Phosphor::Package(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

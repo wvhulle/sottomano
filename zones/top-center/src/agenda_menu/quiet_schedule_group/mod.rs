@@ -26,6 +26,7 @@ use sottomano_toml_config::Config;
 use self::{
     clock_slider::{QuietSlider, QuietSliders, ScheduleSlider},
     follow_schedule::FollowSchedule,
+    quiet_schedule_rows::adherence_glyph,
     quiet_window::QuietScheduleAdherence,
     sqlite_quiet_hours::QuietHoursSchedule,
 };
@@ -161,6 +162,10 @@ impl GroupNode for QuietScheduleGroup {
             schedule_adherence: input.quiet_schedule.schedule_adherence,
             sliders: &input.quiet_schedule.sliders,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        adherence_glyph(QuietScheduleAdherence::Ignored).into()
     }
 
     fn headline<'node>(

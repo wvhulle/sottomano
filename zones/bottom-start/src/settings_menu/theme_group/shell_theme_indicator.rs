@@ -18,6 +18,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_overrides::ChangedSetting};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
@@ -213,6 +214,10 @@ impl IndicatorNode<ThemeGroup> for ShellThemeIndicator {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.theme.icon().into()
     }
 
     fn icon<'node>(

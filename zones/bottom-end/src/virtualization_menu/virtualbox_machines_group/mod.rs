@@ -110,7 +110,7 @@ impl ContainerFamily for VirtualBoxFamily {
         },
     ];
 
-    fn group_glyph() -> IconGlyph {
+    fn discovered_glyph() -> IconGlyph {
         IconGlyph::SimpleIcon(SimpleIcon::VirtualBox)
     }
 

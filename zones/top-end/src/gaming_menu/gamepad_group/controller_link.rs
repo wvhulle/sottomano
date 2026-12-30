@@ -19,7 +19,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
         input_report_sections::{
@@ -38,6 +41,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput, GamepadState};
+
 pub struct ControllerLink<'view> {
     pub report_timing: MeasuredReportTiming,
     pub kernel_errors: &'view [DeviceKernelError],
@@ -45,12 +49,16 @@ pub struct ControllerLink<'view> {
     pub band_sharing: BandSharing<'view>,
 }
 
+const fn stability_glyph(stability: LinkStability) -> Phosphor {
+    match stability {
+        LinkStability::Unstable => Phosphor::LinkBreak(Weight::Regular),
+        LinkStability::Stable => Phosphor::Link(Weight::Regular),
+    }
+}
+
 impl ControllerLink<'_> {
     fn glyph(&self) -> Phosphor {
-        match self.stability {
-            LinkStability::Unstable => Phosphor::LinkBreak(Weight::Regular),
-            LinkStability::Stable => Phosphor::Link(Weight::Regular),
-        }
+        stability_glyph(self.stability)
     }
 
     fn status_look(&self) -> StatusLook {
@@ -308,6 +316,10 @@ impl IndicatorNode<ControllerGroup> for ControllerLag {
             Presence::Unlisted
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        stability_glyph(LinkStability::Stable).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,

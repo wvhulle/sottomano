@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -110,15 +109,10 @@ impl IndicatorNode<SteamGame> for GameProcesses {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: RunningGameActivity<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, SteamGameIndicatorMessage> {
-        IconGlyph::from(Phosphor::TreeStructure(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::TreeStructure(Weight::Regular).into()
     }
+
     fn value<'node>(
         &'node self,
         input: RunningGameActivity<'node>,

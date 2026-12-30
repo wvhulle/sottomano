@@ -33,7 +33,6 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{AudioGroup, AudioIndicatorMessage, AudioInput, AudioReading};
-const AUDIO_STATE_GLYPH: Phosphor = Phosphor::Waveform(Weight::Regular);
 
 pub(super) fn unchosen_defaults(audio: &AudioReading) -> UnchosenDefaults {
     audio
@@ -137,13 +136,17 @@ impl IndicatorNode<AudioGroup> for AudioConnection {
             }
         })
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Waveform(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: AudioInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {
-        let glyph = IconGlyph::from(AUDIO_STATE_GLYPH);
+        let glyph = self.node_glyph();
         let size = config.theme.font.icon_size_px;
         if input.graph.failure().is_none()
             && unchosen_defaults(input.graph) == UnchosenDefaults::Neither

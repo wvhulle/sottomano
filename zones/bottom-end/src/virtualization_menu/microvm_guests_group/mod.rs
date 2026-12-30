@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::VirtualizationGroupKey,
+    shell_theme::engaged_looks::status_glyph,
+};
 
 use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 pub mod microvm_guest_indicator;
@@ -25,10 +28,7 @@ use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
-    shell_theme::{
-        engaged_looks::status_glyph,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -209,9 +209,13 @@ impl GroupNode for MicrovmGuestsGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each guest", MicrovmGuestIndicator::listed_sections())
-                .pressed(&MicrovmGuestIndicator::listed_unit_presses())
-                .pressed(&MicrovmGuestIndicator::listed_button_presses()),
+            ListedIndicator::discovered(
+                MicrovmGuestIndicator::discovered_glyph(),
+                "Each guest",
+                MicrovmGuestIndicator::listed_sections(),
+            )
+            .pressed(&MicrovmGuestIndicator::listed_unit_presses())
+            .pressed(&MicrovmGuestIndicator::listed_button_presses()),
         ]
     }
 
@@ -221,6 +225,10 @@ impl GroupNode for MicrovmGuestsGroup {
 
     fn child_input(&self, (): ()) -> &MicrovmReadings {
         &self.readings
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Feather(Weight::Regular).into()
     }
 
     fn headline<'node>(
@@ -233,7 +241,7 @@ impl GroupNode for MicrovmGuestsGroup {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                Phosphor::Feather(Weight::Regular).into(),
+                self.node_glyph(),
                 self.status_look(),
                 config.theme.font.icon_size_px,
             ),

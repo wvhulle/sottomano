@@ -15,7 +15,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -241,6 +244,15 @@ impl PanelNode for DirectionThroughput {
     }
 }
 
+impl DirectionThroughput {
+    const fn direction_glyph(&self) -> Phosphor {
+        match self.direction {
+            NetworkTrafficDirection::Upload => Phosphor::UploadSimple(Weight::Regular),
+            NetworkTrafficDirection::Download => Phosphor::DownloadSimple(Weight::Regular),
+        }
+    }
+}
+
 impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
     fn state(&self) -> &ChildState {
         &self.state
@@ -255,16 +267,17 @@ impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
             .presence(|_| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.direction_glyph().into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ReachabilityInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ReachabilityIndicatorMessage> {
-        let glyph = match self.direction {
-            NetworkTrafficDirection::Upload => Phosphor::UploadSimple(Weight::Regular),
-            NetworkTrafficDirection::Download => Phosphor::DownloadSimple(Weight::Regular),
-        };
+        let glyph = self.direction_glyph();
         let look = match input.throughput.get() {
             Some(samples) => throughput_state(self.throughput(samples)),
             None => StatusLook::default(),

@@ -15,10 +15,12 @@ is in [Architecture](architecture.md); the rules are in [Style](style.md).
   rules; CI runs the same hook.
 - `cargo xtask update-config-docs` regenerates the full default config in
   `docs/configuration.md`.
-- `cargo guide-docs` regenerates the indicator tables and the menus table in
-  `docs/guide/` from the menus the shell draws. A new group needs a start and an
-  end marker on its menu's page; the command names the missing one. A test fails
-  while a table is stale.
+- `nix build .#documentation-site` builds the site. It fills the indicator
+  tables, the menus table and the icons into the pages of `docs/guide/` from the
+  menus the shell draws; none of that is in the repository. `cargo guide-docs`
+  writes only the filled pages, to `target/guide/`. A new group needs an
+  `<!-- indicators:Title -->` line on its menu's page; a test names the missing
+  one.
 
 Version control is jj, not the `git` CLI.
 

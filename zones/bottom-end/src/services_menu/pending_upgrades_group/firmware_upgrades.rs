@@ -27,7 +27,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -243,6 +246,10 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
         })
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Circuitry(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PendingUpgradesInput<'node>,
@@ -250,7 +257,7 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
         clock: Clock,
     ) -> Element<'node, FirmwareInstallMessage> {
         status_glyph(
-            Phosphor::Circuitry(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

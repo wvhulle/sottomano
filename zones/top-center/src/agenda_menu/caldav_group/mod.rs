@@ -168,7 +168,7 @@ impl CaldavGroup {
             Some(CaldavProvider::GoogleCalendar) => SimpleIcon::GoogleCalendar.into(),
             Some(CaldavProvider::Zoho) => SimpleIcon::Zoho.into(),
             Some(CaldavProvider::MailboxOrg) => SimpleIcon::mailbox.into(),
-            Some(CaldavProvider::Unrecognised) | None => Phosphor::Notebook(Weight::Regular).into(),
+            Some(CaldavProvider::Unrecognised) | None => self.node_glyph(),
         }
     }
 }
@@ -186,6 +186,10 @@ impl GroupNode for CaldavGroup {
             tasks: &self.tasks,
             configured: self.configured(input.config),
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Notebook(Weight::Regular).into()
     }
 
     fn headline<'node>(

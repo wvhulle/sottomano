@@ -44,11 +44,15 @@ impl QuietScheduleControl {
         )
     }
 
-    pub(super) fn face_icon(&self) -> Phosphor {
-        match self.schedule_adherence {
-            QuietScheduleAdherence::Followed => Phosphor::ClockUser(Weight::Fill),
-            QuietScheduleAdherence::Ignored => Phosphor::ClockUser(Weight::Regular),
-        }
+    pub(super) const fn face_icon(&self) -> Phosphor {
+        adherence_glyph(self.schedule_adherence)
+    }
+}
+
+pub(super) const fn adherence_glyph(schedule_adherence: QuietScheduleAdherence) -> Phosphor {
+    match schedule_adherence {
+        QuietScheduleAdherence::Followed => Phosphor::ClockUser(Weight::Fill),
+        QuietScheduleAdherence::Ignored => Phosphor::ClockUser(Weight::Regular),
     }
 }
 

@@ -152,6 +152,10 @@ impl GroupNode for NotificationGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Tray(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: AgendaInput<'node>,
@@ -169,10 +173,9 @@ impl GroupNode for NotificationGroup {
                     clock,
                 )
             }
-            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
-                IconGlyph::from(Phosphor::Tray(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color)
-            }
+            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => self
+                .node_glyph()
+                .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {
             title: self.to_string(),

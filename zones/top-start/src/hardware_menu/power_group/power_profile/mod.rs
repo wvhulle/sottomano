@@ -23,17 +23,19 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     Source,
     battery_power_profiles::{
-        cpu_tuning_platform_profile::CpuTuningSource, power_profiles_daemon::ProfileStatusSource,
+        cpu_tuning_platform_profile::CpuTuningSource,
+        power_profiles_daemon::{Profile, ProfileStatusSource},
     },
 };
 use sottomano_toml_config::Config;
 
-use self::cpu_tuning_section::cpu_tuning_section;
+use self::{cpu_tuning_section::cpu_tuning_section, power_profile_control::profile_face};
 use super::{PowerGroup, PowerIndicatorMessage, PowerInput};
 
 mod cpu_tuning_section;
@@ -159,6 +161,10 @@ impl IndicatorNode<PowerGroup> for PowerProfile {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        profile_face(Profile::Balanced).into()
     }
 
     fn icon<'node>(

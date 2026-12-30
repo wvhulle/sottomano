@@ -12,136 +12,57 @@ Bottom panel, right. One row per machine or container; groups for kinds this com
 
 Machines of libvirt have a switch; machines with only a QMP socket have a stop square.
 
-<!-- indicators:QEMU machines:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each virtual machine | Power off / Power on; right-click: Focus its window | Machine |
-
-<!-- indicators:QEMU machines:end -->
+<!-- indicators:QEMU machines -->
 
 ## VirtualBox machines
 
-<!-- indicators:VirtualBox machines:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | press the guest's power button / start the machine | Status, Machine |
-
-<!-- indicators:VirtualBox machines:end -->
+<!-- indicators:VirtualBox machines -->
 
 ## VMware machines
 
-<!-- indicators:VMware machines:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | shut the machine down | Status, Machine |
-
-<!-- indicators:VMware machines:end -->
+<!-- indicators:VMware machines -->
 
 ## microvm.nix guests
 
 Guests of a `microvm@` service have a switch; guests with only a Cloud Hypervisor or Firecracker API socket have a stop square.
 
-<!-- indicators:microvm.nix guests:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | stop the microVM / start the microVM / press the guest's power button | Machine, Status |
-
-<!-- indicators:microvm.nix guests:end -->
+<!-- indicators:microvm.nix guests -->
 
 ## Incus instances
 
-<!-- indicators:Incus instances:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each instance | stop the instance / start the instance | Instance, Error |
-
-<!-- indicators:Incus instances:end -->
+<!-- indicators:Incus instances -->
 
 ## nspawn containers
 
-<!-- indicators:nspawn containers:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each container | stop the container / start the container | Container |
-
-<!-- indicators:nspawn containers:end -->
+<!-- indicators:nspawn containers -->
 
 ## LXC containers
 
-<!-- indicators:LXC containers:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | stop the container / start the container | Status, Container |
-
-<!-- indicators:LXC containers:end -->
+<!-- indicators:LXC containers -->
 
 ## Podman containers
 
-<!-- indicators:Podman containers:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each container | stop the container / start the container | Container, Status, Error, Engine |
-
-<!-- indicators:Podman containers:end -->
+<!-- indicators:Podman containers -->
 
 ## Docker containers
 
-<!-- indicators:Docker containers:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each container | stop the container / start the container | Container, Status, Error, Engine |
-
-<!-- indicators:Docker containers:end -->
+<!-- indicators:Docker containers -->
 
 ## Apptainer containers
 
-<!-- indicators:Apptainer containers:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | stop the container | Status, Instance |
-
-<!-- indicators:Apptainer containers:end -->
+<!-- indicators:Apptainer containers -->
 
 ## Waydroid
 
-<!-- indicators:Waydroid:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Container | stop the Android container / start the Android container | Status |
-| Session | stop the Android session / start the Android session | Status |
-
-<!-- indicators:Waydroid:end -->
+<!-- indicators:Waydroid -->
 
 ## Flatpak apps
 
-<!-- indicators:Flatpak apps:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each guest | quit the app | Status, Sandbox |
-
-<!-- indicators:Flatpak apps:end -->
+<!-- indicators:Flatpak apps -->
 
 ## Memory limits
 
-<!-- indicators:Memory limits:start -->
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Each limited cgroup | watch it in systemd-cgtop | Memory |
-
-<!-- indicators:Memory limits:end -->
+<!-- indicators:Memory limits -->
 
 ## Permissions
 

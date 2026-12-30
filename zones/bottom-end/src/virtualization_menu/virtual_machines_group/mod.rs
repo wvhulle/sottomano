@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::VirtualizationGroupKey,
+};
 
 use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod machine_record;
@@ -22,10 +24,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
@@ -142,6 +141,7 @@ impl GroupNode for VirtualMachinesGroup {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                VirtualMachineIndicator::discovered_glyph(),
                 "Each virtual machine",
                 VirtualMachineIndicator::listed_sections(),
             )
@@ -158,6 +158,10 @@ impl GroupNode for VirtualMachinesGroup {
         &self.readout
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Browsers(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -167,7 +171,8 @@ impl GroupNode for VirtualMachinesGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Browsers(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(
                 NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),

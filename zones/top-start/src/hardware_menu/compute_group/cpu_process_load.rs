@@ -33,8 +33,6 @@ use uom::si::ratio::ratio;
 
 use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, cpu_load::busy_level};
 
-const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
-
 pub struct CpuProcessLoad {
     pub state: ChildState,
     pub busy_processes: LatestSourceValue<CpuBusyProcessesSource>,
@@ -149,6 +147,10 @@ impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ListBullets(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
@@ -169,7 +171,7 @@ impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
             },
             None => StatusLook::default(),
         };
-        IconGlyph::from(CPU_PROCESS_LOAD_GLYPH)
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

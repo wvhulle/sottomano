@@ -28,7 +28,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -55,8 +58,6 @@ use super::journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup};
 use crate::services_menu::journal_events_group::{
     MESSAGE_CAP, service_errors_in_scope, shown_while_alerting,
 };
-
-const SERVICE_ERRORS_GLYPH: Phosphor = Phosphor::WarningCircle(Weight::Regular);
 
 fn unit_errors_table_row(unit_errors: &UnitErrors) -> TableRecord<3> {
     let message: String = unit_errors
@@ -252,6 +253,10 @@ impl IndicatorNode<JournalScopeGroup> for ServiceErrorLog {
         self.alerting_presence(clock.wall)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::WarningCircle(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
@@ -259,7 +264,7 @@ impl IndicatorNode<JournalScopeGroup> for ServiceErrorLog {
         clock: Clock,
     ) -> Element<'node, JournalIndicatorMessage> {
         status_glyph(
-            SERVICE_ERRORS_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

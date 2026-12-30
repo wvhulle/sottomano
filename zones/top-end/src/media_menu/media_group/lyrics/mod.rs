@@ -242,6 +242,10 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
             TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::MicrophoneSlash(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,
@@ -261,7 +265,7 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
             ),
             Some(TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing)
             | None => status_glyph(
-                IconGlyph::from(Phosphor::MicrophoneSlash(Weight::Regular)),
+                self.node_glyph(),
                 StatusLook {
                     activity: Activity::Off,
                     ..StatusLook::default()

@@ -207,6 +207,10 @@ impl GroupNode for WeatherGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Umbrella(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: AgendaInput<'node>,
@@ -224,10 +228,9 @@ impl GroupNode for WeatherGroup {
                     clock,
                 )
             }
-            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
-                IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color)
-            }
+            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => self
+                .node_glyph()
+                .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {
             title: self.to_string(),

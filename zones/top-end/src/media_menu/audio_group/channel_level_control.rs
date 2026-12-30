@@ -14,6 +14,13 @@ use sottomano_toml_config::severity::Crossing;
 
 const VOLUME_RANGE: RangeInclusive<f32> = 0.0..=100.0;
 
+pub(super) const fn channel_glyph(kind: ControlKind) -> Phosphor {
+    match kind {
+        ControlKind::Sink => Phosphor::SpeakerHigh(Weight::Regular),
+        ControlKind::Source => Phosphor::Microphone(Weight::Regular),
+    }
+}
+
 pub struct ChannelSliders {
     pub speaker: SliderControl,
     pub microphone: SliderControl,
@@ -25,7 +32,7 @@ impl Default for ChannelSliders {
             speaker: SliderControl::new(
                 "Speaker volume",
                 VOLUME_RANGE,
-                Phosphor::SpeakerHigh(Weight::Regular),
+                channel_glyph(ControlKind::Sink),
             )
             .right_click("mute or unmute")
             .readout(|value, _| format!("{}%", as_percent(value)))
@@ -36,7 +43,7 @@ impl Default for ChannelSliders {
             microphone: SliderControl::new(
                 "Microphone volume",
                 VOLUME_RANGE,
-                Phosphor::Microphone(Weight::Regular),
+                channel_glyph(ControlKind::Source),
             )
             .right_click("mute or unmute")
             .readout(|value, _| format!("{}%", as_percent(value)))

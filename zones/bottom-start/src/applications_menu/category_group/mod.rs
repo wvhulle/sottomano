@@ -157,8 +157,12 @@ impl GroupNode for CategoryGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each app", AppLauncher::listed_sections())
-                .pressed(&AppLauncher::listed_presses()),
+            ListedIndicator::discovered(
+                AppLauncher::discovered_glyph(),
+                "Each app",
+                AppLauncher::listed_sections(),
+            )
+            .pressed(&AppLauncher::listed_presses()),
         ]
     }
 
@@ -186,6 +190,10 @@ impl GroupNode for CategoryGroup {
         .into_iter()
         .map(|app| app.app_id.clone())
         .collect()
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        category_glyph(self.category).into()
     }
 
     fn headline<'node>(

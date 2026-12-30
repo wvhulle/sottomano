@@ -198,6 +198,10 @@ impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
         input.identity_presence()
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::AppWindow(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: LoginSessionInput<'node>,
@@ -207,10 +211,7 @@ impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
         input
             .identity
             .get()
-            .map_or_else(
-                || IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
-                compositor_glyph,
-            )
+            .map_or_else(|| self.node_glyph(), compositor_glyph)
             .view(config.theme.font.icon_size_px, text_color)
     }
 

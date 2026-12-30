@@ -168,6 +168,10 @@ pub fn filesystem_indicators()
 }
 
 impl FilesystemCard {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Archive(Weight::Regular).into()
+    }
+
     #[must_use]
     pub fn new(mount: FilesystemMount) -> Self {
         Self {
@@ -239,6 +243,7 @@ impl GroupNode for FilesystemCard {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![ListedIndicator::discovered(
+            SubvolumeSpace::discovered_glyph(),
             "Each subvolume",
             SubvolumeSpace::listed_sections(),
         )]
@@ -256,6 +261,10 @@ impl GroupNode for FilesystemCard {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: StorageInput<'node>,
@@ -265,7 +274,8 @@ impl GroupNode for FilesystemCard {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Archive(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[FilesystemIndicatorKey::FilesystemSpace].headline_value(
                 FilesystemIndicatorKey::FilesystemSpace,

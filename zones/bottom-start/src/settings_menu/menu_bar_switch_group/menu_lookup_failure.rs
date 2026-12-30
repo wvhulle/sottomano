@@ -12,7 +12,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
     indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
     shell_theme::{
@@ -108,6 +111,10 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuLookupFailure {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Warning(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MenuBarSwitchInput<'node>,
@@ -115,7 +122,7 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuLookupFailure {
         _clock: Clock,
     ) -> Element<'node, MenuBarSwitchPress> {
         status_glyph(
-            Phosphor::Warning(Weight::Regular).into(),
+            self.node_glyph(),
             FAILED_LOOKUP_LOOK,
             config.theme.font.icon_size_px,
         )

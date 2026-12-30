@@ -120,13 +120,23 @@ impl From<&AreaPlacement> for AreaGroup {
     }
 }
 
+impl AreaGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::House(Weight::Regular).into()
+    }
+}
+
 impl GroupNode for AreaGroup {
     type Parent = HomeMenu;
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each entity", EntityRow::listed_sections())
-                .pressed(&EntityRow::listed_presses()),
+            ListedIndicator::discovered(
+                Phosphor::HouseLine(Weight::Regular).into(),
+                "Each entity",
+                EntityRow::listed_sections(),
+            )
+            .pressed(&EntityRow::listed_presses()),
         ]
     }
 
@@ -138,6 +148,10 @@ impl GroupNode for AreaGroup {
         AreaInput { home: input.home }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: HomeInput<'node>,
@@ -147,7 +161,8 @@ impl GroupNode for AreaGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::House(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

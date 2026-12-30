@@ -37,8 +37,12 @@ impl MenuNode for HomeMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<AreaGroup>(IndicatorGroupFamily::HomeArea, &BTreeMap::new())
-                .with_discovered(AreaGroup::discovered_indicators()),
+            ListedGroup::discovered::<AreaGroup>(
+                IndicatorGroupFamily::HomeArea,
+                AreaGroup::discovered_glyph(),
+                &BTreeMap::new(),
+            )
+            .with_discovered(AreaGroup::discovered_indicators()),
         ]
     }
 

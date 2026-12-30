@@ -35,6 +35,7 @@ use sottomano_surfaces::{
         background_work::{SourceDelivery, logged_failure_task, source_subscription},
         clock::Clock,
     },
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -326,6 +327,10 @@ impl IndicatorNode<ClipboardGroup> for CurrentClipboard {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        CopiedContentKind::OtherFormats.glyph()
     }
 
     fn icon<'node>(

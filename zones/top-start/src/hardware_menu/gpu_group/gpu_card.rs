@@ -132,6 +132,10 @@ pub fn gpu_indicators() -> BTreeMap<GpuIndicatorKey, Box<dyn IndicatorNode<GpuCa
 }
 
 impl GpuCard {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::CubeTransparent(Weight::Regular).into()
+    }
+
     #[must_use]
     pub fn new(device: GpuDevice) -> Self {
         let state = GroupState::default();
@@ -166,6 +170,10 @@ impl GroupNode for GpuCard {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: HardwareInput<'node>,
@@ -175,7 +183,8 @@ impl GroupNode for GpuCard {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[GpuIndicatorKey::GpuLoad].headline_value(
                 GpuIndicatorKey::GpuLoad,

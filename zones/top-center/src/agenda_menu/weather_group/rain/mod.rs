@@ -23,7 +23,7 @@ mod rain_timeline_rows;
 use sottomano_panel_nodes::group_indicators::indicator_alert::NodeAlert;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::dictionary_table,
         value_cells::{LabeledValue, ValueCell},
@@ -247,17 +247,20 @@ impl RainForecast<'_> {
 
     #[must_use]
     pub fn glyph(&self) -> IconGlyph {
-        match self.radar_forecast() {
-            Some(radar) => radar.glyph(),
-            None => match self.sources.model() {
-                Some(model) => model_quarter_glyph(
-                    &model.current,
-                    self.intensity_scale()
-                        .strength(model.current.intensity)
-                        .glyph(),
-                ),
-                None => RAIN_FALLBACK_GLYPH,
-            },
+        match self.sources {
+            RainSources::RadarAndModel { radar, .. } | RainSources::Radar(radar) => {
+                RadarRainForecast {
+                    rain: radar,
+                    alerts: self.alerts,
+                }
+                .glyph()
+            }
+            RainSources::Model(model) => model_quarter_glyph(
+                &model.current,
+                self.intensity_scale()
+                    .strength(model.current.intensity)
+                    .glyph(),
+            ),
         }
     }
 
@@ -320,8 +323,6 @@ impl<'forecast> RainForecast<'forecast> {
         }
     }
 }
-
-pub const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
 
 #[must_use]
 pub fn rain_section(rain: &Rain, clock: Clock) -> SectionBody {

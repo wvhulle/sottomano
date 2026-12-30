@@ -117,6 +117,7 @@ fn generate(icons_dir: &Path) -> String {
     let mut taken_names = HashSet::new();
     let mut variants = String::new();
     let mut svg_arms = String::new();
+    let mut slug_arms = String::new();
     let mut variant_of_slug = HashMap::new();
     let mut variants_of_title: HashMap<String, Vec<String>> = HashMap::new();
     for slug in svg_slugs(icons_dir) {
@@ -142,6 +143,7 @@ fn generate(icons_dir: &Path) -> String {
             svg_path.display()
         )
         .unwrap();
+        writeln!(slug_arms, "            SimpleIcon::{variant} => {slug:?},").unwrap();
     }
     let data_path = icons_dir.parent().unwrap().join("data/simple-icons.json");
     let titled_arms = titled_arms(&data_path, &variant_of_slug, &variants_of_title);
@@ -157,6 +159,13 @@ impl SimpleIcon {{
     pub const fn svg_data(self) -> &'static [u8] {{
         match self {{
 {svg_arms}        }}
+    }}
+
+    #[must_use]
+    #[allow(clippy::too_many_lines)]
+    pub const fn slug(self) -> &'static str {{
+        match self {{
+{slug_arms}        }}
     }}
 
     #[must_use]

@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::{
         Caption, Section, SectionBody, SectionContent, dictionary_table,
     },
@@ -56,6 +59,10 @@ pub struct EngineContainerIndicator {
 }
 
 impl EngineContainerIndicator {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Package(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections()
     -> BTreeMap<EngineContainerSection, SectionNode<EngineContainerIndicator>> {
         BTreeMap::from([
@@ -196,6 +203,10 @@ where
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
@@ -203,7 +214,7 @@ where
         _clock: Clock,
     ) -> Element<'node, GuestPowerMessage> {
         status_glyph(
-            Phosphor::Package(Weight::Regular).into(),
+            Self::discovered_glyph(),
             self.record.look(),
             config.theme.font.icon_size_px,
         )

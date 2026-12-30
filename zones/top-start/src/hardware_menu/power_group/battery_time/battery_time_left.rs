@@ -152,6 +152,10 @@ impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Hourglass(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
@@ -163,10 +167,7 @@ impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
                 time.glyph(),
                 time.status_look(config.panel_menus.hardware.power.time_left.converted()),
             ),
-            None => (
-                IconGlyph::from(Phosphor::Hourglass(Weight::Regular)),
-                StatusLook::default(),
-            ),
+            None => (self.node_glyph(), StatusLook::default()),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
         glyph.view(config.theme.font.icon_size_px, look.glyph_color())

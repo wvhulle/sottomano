@@ -24,7 +24,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     gamepad_steer_properties::ConnectedControllersSource,
-    network_connectivity::bluez_bluetooth::{BluetoothAdapter, BluetoothSource},
+    network_connectivity::bluez_bluetooth::{BluetoothAdapter, BluetoothSource, DeviceKind},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrorsSource,
 };
@@ -34,6 +34,7 @@ use super::{
     adapter_power::AdapterPowerControl,
     adapter_radio::{AdapterNaming, AdapterRadio, adapter_naming},
     connected_device::ConnectedPeripheral,
+    peripheral_labels::kind_glyph,
     reconnect_churn_counting::ReconnectHistory,
 };
 use crate::network_menu::{NetworkInput, NetworkMenu, menu_routing::NetworkMenuMessage};
@@ -131,6 +132,10 @@ impl Display for BluetoothAdapterGroup {
 }
 
 impl BluetoothAdapterGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::BluetoothConnected(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_indicators()
     -> BTreeMap<BluetoothAdapterIndicatorKey, Box<dyn IndicatorNode<BluetoothAdapterGroup>>> {
         let indicators: [(
@@ -204,6 +209,7 @@ impl GroupNode for BluetoothAdapterGroup {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                kind_glyph(DeviceKind::Unclassified),
                 "Each connected device",
                 ConnectedPeripheral::listed_sections(),
             )
@@ -255,6 +261,10 @@ impl GroupNode for BluetoothAdapterGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -273,10 +283,9 @@ impl GroupNode for BluetoothAdapterGroup {
                 ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => {
-                IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color)
-            }
+            | DrawPlacement::Handle(_) => self
+                .node_glyph()
+                .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {
             title: self.to_string(),

@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -45,6 +44,10 @@ pub struct GenerationRate {
 }
 
 impl GenerationRate {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Lightning(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<GenerationRateSection, SectionNode<GenerationRate>>
     {
         BTreeMap::from([(
@@ -121,14 +124,8 @@ impl IndicatorNode<LlamaServerGroup> for GenerationRate {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node LlamaServerReadings,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ServerSwitchPressed> {
-        IconGlyph::from(Phosphor::Lightning(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn value<'node>(

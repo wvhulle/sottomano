@@ -2,9 +2,15 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, ListedIndicator, group_state_changed, indicator_state_changed, toasting_indicator,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::MediaGroupKey,
+    shell_theme::engaged_looks::status_glyph,
+};
 
-use crate::media_menu::{MediaInput, MediaMenu, audio_group::audio_device::AudioDevice};
+use crate::media_menu::{
+    MediaInput, MediaMenu,
+    audio_group::audio_device::{AudioDevice, flow_glyph},
+};
 mod audio_connection;
 mod audio_device;
 mod audio_device_listing;
@@ -35,17 +41,13 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::audio_indicators::AudioIndicatorKey,
     notification_toasts::announced_change::ControlKind,
-    shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     AppliedChange, AudioGraphSource, ChannelLevels, DefaultChannel, DeviceFlow, Peaks,
@@ -178,8 +180,12 @@ impl Default for AudioGroup {
 }
 
 impl AudioGroup {
-    fn icon_view<'node>(config: &Config, audio: &AudioReading) -> Element<'node, AudioMessage> {
-        let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        audio: &AudioReading,
+    ) -> Element<'node, AudioMessage> {
+        let glyph = self.node_glyph();
         let size = config.theme.font.icon_size_px;
         if unchosen_defaults(audio) != UnchosenDefaults::Neither {
             return status_glyph(glyph, MissingCause::Failed.status_look(), size);
@@ -217,10 +223,18 @@ impl GroupNode for AudioGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each output device", AudioDevice::listed_sections())
-                .pressed(&AudioDevice::listed_presses(DeviceFlow::Output)),
-            ListedIndicator::discovered("Each input device", AudioDevice::listed_sections())
-                .pressed(&AudioDevice::listed_presses(DeviceFlow::Input)),
+            ListedIndicator::discovered(
+                flow_glyph(DeviceFlow::Output).into(),
+                "Each output device",
+                AudioDevice::listed_sections(),
+            )
+            .pressed(&AudioDevice::listed_presses(DeviceFlow::Output)),
+            ListedIndicator::discovered(
+                flow_glyph(DeviceFlow::Input).into(),
+                "Each input device",
+                AudioDevice::listed_sections(),
+            )
+            .pressed(&AudioDevice::listed_presses(DeviceFlow::Input)),
         ]
     }
 
@@ -237,6 +251,10 @@ impl GroupNode for AudioGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Equalizer(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: MediaInput<'node>,
@@ -247,7 +265,7 @@ impl GroupNode for AudioGroup {
         let audio = &input.audio_session.graph;
         GroupHeadline {
             title: self.to_string(),
-            icon: Self::icon_view(config, audio),
+            icon: self.icon_view(config, audio),
             value: self.headline_value(config, audio),
             gestures: match placement {
                 DrawPlacement::Handle(_) => NodeGestures::default(),

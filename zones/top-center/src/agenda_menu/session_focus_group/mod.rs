@@ -29,18 +29,19 @@ use sottomano_toml_config::Config;
 
 pub use self::focus_tracker::TrackerMessage;
 use self::{
-    context_switches::ContextSwitches,
-    daily_totals::{DailyTotals, DailyTotalsGauge},
-    focus_session::{FocusSession, FocusSessionRun},
-    focus_timeline::FocusTimelineChart,
+    context_switches::ContextSwitches, daily_totals::DailyTotals,
+    daily_totals_gauge::DailyTotalsGauge, focus_session::FocusSession,
+    focus_session_run::FocusSessionRun, focus_timeline::FocusTimelineChart,
     focus_tracker::FocusTracker,
 };
 use crate::agenda_menu::{AgendaInput, AgendaMenu, menu_routing::AgendaMenuMessage};
 
 mod context_switches;
 mod daily_totals;
+mod daily_totals_gauge;
 mod focus_alerts;
 mod focus_session;
+mod focus_session_run;
 mod focus_timeline;
 mod focus_tracker;
 mod focus_tracking;
@@ -176,6 +177,10 @@ impl GroupNode for SessionFocusGroup {
         focus_input(input, &self.state)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::UserFocus(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: AgendaInput<'node>,
@@ -184,7 +189,8 @@ impl GroupNode for SessionFocusGroup {
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         let input = self.child_input(input);
-        let icon = IconGlyph::from(Phosphor::UserFocus(Weight::Regular))
+        let icon = self
+            .node_glyph()
             .view(config.theme.font.icon_size_px, text_color);
         GroupHeadline {
             title: self.to_string(),

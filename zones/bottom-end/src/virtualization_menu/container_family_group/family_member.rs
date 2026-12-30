@@ -13,6 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -157,6 +158,10 @@ impl<Family: ContainerFamily> IndicatorNode<ContainerFamilyGroup<Family>> for Fa
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Family::member_glyph(&self.member)
     }
 
     fn icon<'node>(

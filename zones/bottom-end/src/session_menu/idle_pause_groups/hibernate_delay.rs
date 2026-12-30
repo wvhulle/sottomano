@@ -225,6 +225,10 @@ impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Snowflake(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node IdleChainState,
@@ -232,7 +236,7 @@ impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
         status_glyph(
-            IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
+            self.node_glyph(),
             shown_delay_readout(input, config.calendar.locale).status_look,
             config.theme.font.icon_size_px,
         )
@@ -315,6 +319,10 @@ impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Warning(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node IdleChainState,
@@ -322,7 +330,7 @@ impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
         status_glyph(
-            IconGlyph::from(Phosphor::Warning(Weight::Regular)),
+            self.node_glyph(),
             FAILED_LOOK,
             config.theme.font.icon_size_px,
         )

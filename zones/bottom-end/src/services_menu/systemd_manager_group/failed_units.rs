@@ -30,7 +30,10 @@ use sottomano_surfaces::{
         clock::Clock,
         terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, SectionTable, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -215,6 +218,15 @@ impl PanelNode for FailedUnitsIndicator {
     }
 }
 
+impl FailedUnitsIndicator {
+    const fn scope_glyph(&self) -> Phosphor {
+        match self.scope {
+            SystemdUnitScope::UserSession => Phosphor::User(Weight::Regular),
+            SystemdUnitScope::SystemWide => Phosphor::HardDrives(Weight::Regular),
+        }
+    }
+}
+
 impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
     fn state(&self) -> &ChildState {
         &self.state
@@ -236,6 +248,10 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.scope_glyph().into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
@@ -243,11 +259,7 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
-            match self.scope {
-                SystemdUnitScope::UserSession => Phosphor::User(Weight::Regular),
-                SystemdUnitScope::SystemWide => Phosphor::HardDrives(Weight::Regular),
-            }
-            .into(),
+            self.scope_glyph().into(),
             self.state
                 .indicator()
                 .recovery

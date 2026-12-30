@@ -204,6 +204,10 @@ impl IndicatorNode<PlayerGroup> for PlayingTrack {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::VinylRecord(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,
@@ -217,11 +221,7 @@ impl IndicatorNode<PlayerGroup> for PlayingTrack {
         };
         match &input.readings.cover_art {
             SessionCoverArt::Loaded(art) => art.handle.view(size),
-            SessionCoverArt::NotLoaded => status_glyph(
-                IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
-                look,
-                size,
-            ),
+            SessionCoverArt::NotLoaded => status_glyph(self.node_glyph(), look, size),
         }
     }
     fn value<'node>(

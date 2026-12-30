@@ -17,5 +17,5 @@ edit-url-template = "https://codeberg.org/wvhulle/sottomano/_edit/main/{path}"
 default-theme = "light"
 preferred-dark-theme = "ayu"
 theme = "docs/theme"
-additional-css = ["docs/theme/sottomano.css"]
+additional-css = ["docs/theme/sottomano.css", "docs/guide/menu-icons.css"]
 additional-js = ["mermaid.min.js", "mermaid-init.js"]

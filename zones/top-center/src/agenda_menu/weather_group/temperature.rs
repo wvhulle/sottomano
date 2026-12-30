@@ -41,8 +41,6 @@ use crate::agenda_menu::weather_group::{
     WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
 };
 
-pub const TEMPERATURE_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Thermometer);
-
 #[must_use]
 pub fn temperature_section(temperature: &Temperature) -> SectionBody {
     let sky_entry = match temperature.condition {
@@ -199,6 +197,10 @@ impl IndicatorNode<WeatherGroup> for OutsideTemperature {
         presence_once_located(input, Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        WeatherIcon::Thermometer.into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
@@ -210,9 +212,9 @@ impl IndicatorNode<WeatherGroup> for OutsideTemperature {
                 SkyCondition::Recognized(condition) => {
                     WeatherIcon::Sky(condition, temperature.daylight).into()
                 }
-                SkyCondition::UnrecognizedCode(_) => TEMPERATURE_FALLBACK_GLYPH,
+                SkyCondition::UnrecognizedCode(_) => self.node_glyph(),
             },
-            None => TEMPERATURE_FALLBACK_GLYPH,
+            None => self.node_glyph(),
         };
         glyph.view(config.theme.font.icon_size_px, text_color)
     }

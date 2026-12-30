@@ -165,6 +165,10 @@ impl GroupNode for DarkModeGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::MoonStars(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: DisplayInput<'node>,
@@ -174,7 +178,8 @@ impl GroupNode for DarkModeGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::MoonStars(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

@@ -70,6 +70,7 @@ fn generate(assets_dir: &Path) -> String {
     let icons = icons(&assets_dir.join("regular"));
     let mut variants = String::new();
     let mut svg_arms = String::new();
+    let mut slug_arms = String::new();
     let mut weight_arms = String::new();
     let mut reweight_arms = String::new();
     let mut named_arms = String::new();
@@ -90,6 +91,7 @@ fn generate(assets_dir: &Path) -> String {
             .unwrap();
         }
         writeln!(svg_arms, "            }},").unwrap();
+        writeln!(slug_arms, "            Phosphor::{variant}(_) => {slug:?},").unwrap();
         writeln!(
             weight_arms,
             "            Phosphor::{variant}(weight) => weight,"
@@ -118,6 +120,13 @@ impl Phosphor {{
     pub const fn svg_data(self) -> &'static [u8] {{
         match self {{
 {svg_arms}        }}
+    }}
+
+    #[must_use]
+    #[allow(clippy::too_many_lines)]
+    pub const fn slug(self) -> &'static str {{
+        match self {{
+{slug_arms}        }}
     }}
 
     #[must_use]

@@ -107,7 +107,7 @@ impl ContainerFamily for LxcFamily {
         },
     ];
 
-    fn group_glyph() -> IconGlyph {
+    fn discovered_glyph() -> IconGlyph {
         Phosphor::Package(Weight::Regular).into()
     }
 

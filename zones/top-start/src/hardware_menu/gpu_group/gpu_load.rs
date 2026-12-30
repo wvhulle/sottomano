@@ -33,9 +33,6 @@ use sottomano_toml_config::Config;
 
 use super::gpu_card::{GpuCard, GpuIndicatorMessage, GpuInput};
 
-pub const GPU_SNAPSHOT_FALLBACK_GLYPH: IconGlyph =
-    IconGlyph::Phosphor(Phosphor::GraphicsCard(Weight::Regular));
-
 pub fn gpu_load_section(snapshot: &GpuSnapshot) -> SectionBody {
     SectionBody::from(dictionary_table([LabeledValue::new(
         "GPU",
@@ -116,6 +113,10 @@ impl IndicatorNode<GpuCard> for GpuLoad {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::GraphicsCard(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: GpuInput<'node>,
@@ -125,11 +126,8 @@ impl IndicatorNode<GpuCard> for GpuLoad {
         input
             .device
             .latest_snapshot()
-            .map_or(GPU_SNAPSHOT_FALLBACK_GLYPH, |snapshot| {
-                snapshot
-                    .vendor
-                    .vendor_logo()
-                    .glyph_or(GPU_SNAPSHOT_FALLBACK_GLYPH)
+            .map_or(self.node_glyph(), |snapshot| {
+                snapshot.vendor.vendor_logo().glyph_or(self.node_glyph())
             })
             .view(config.theme.font.icon_size_px, text_color)
     }

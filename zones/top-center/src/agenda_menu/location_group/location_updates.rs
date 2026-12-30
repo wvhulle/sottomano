@@ -15,7 +15,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -206,6 +209,10 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
             .presence(|_| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowsClockwise(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
@@ -217,7 +224,7 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
             None => StatusLook::default(),
         };
         status_glyph(
-            Phosphor::ArrowsClockwise(Weight::Regular).into(),
+            self.node_glyph(),
             self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )

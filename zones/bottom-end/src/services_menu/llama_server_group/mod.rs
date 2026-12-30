@@ -182,12 +182,32 @@ impl GroupNode for LlamaServerGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each server", ServerSwitch::listed_sections())
-                .pressed(&ServerSwitch::listed_presses()),
-            ListedIndicator::discovered("Loaded model", LoadedModel::listed_sections()),
-            ListedIndicator::discovered("Generation rate", GenerationRate::listed_sections()),
-            ListedIndicator::discovered("Busy slots", SlotOccupancy::listed_sections()),
-            ListedIndicator::discovered("Context fill", ContextFill::listed_sections()),
+            ListedIndicator::discovered(
+                ServerSwitch::discovered_glyph(),
+                "Each server",
+                ServerSwitch::listed_sections(),
+            )
+            .pressed(&ServerSwitch::listed_presses()),
+            ListedIndicator::discovered(
+                LoadedModel::discovered_glyph(),
+                "Loaded model",
+                LoadedModel::listed_sections(),
+            ),
+            ListedIndicator::discovered(
+                GenerationRate::discovered_glyph(),
+                "Generation rate",
+                GenerationRate::listed_sections(),
+            ),
+            ListedIndicator::discovered(
+                SlotOccupancy::discovered_glyph(),
+                "Busy slots",
+                SlotOccupancy::listed_sections(),
+            ),
+            ListedIndicator::discovered(
+                ContextFill::discovered_glyph(),
+                "Context fill",
+                ContextFill::listed_sections(),
+            ),
         ]
     }
 
@@ -199,6 +219,10 @@ impl GroupNode for LlamaServerGroup {
         &self.readings
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Robot(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -208,7 +232,8 @@ impl GroupNode for LlamaServerGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Robot(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

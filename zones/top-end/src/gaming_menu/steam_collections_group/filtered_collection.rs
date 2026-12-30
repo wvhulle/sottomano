@@ -5,18 +5,13 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    press_actions::{MouseGesture, PressAction},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::press_actions::{MouseGesture, PressAction};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -27,11 +22,6 @@ use sottomano_system_readings::steam_client_files::steam_collections::SteamColle
 use sottomano_toml_config::Config;
 
 use super::filtered_collections::FilteredCollections;
-
-pub(super) fn funnel_view<'node, Message: 'node>(config: &Config) -> Element<'node, Message> {
-    IconGlyph::from(Phosphor::Funnel(Weight::Regular))
-        .view(config.theme.font.icon_size_px, text_color)
-}
 
 #[derive(Debug, Clone)]
 pub struct OpenCollection {
@@ -110,6 +100,12 @@ impl PanelNode for FilteredCollection {
     }
 }
 
+impl FilteredCollection {
+    pub(super) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Funnel(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<FilteredCollections> for FilteredCollection {
     fn state(&self) -> &ChildState {
         &self.state
@@ -119,13 +115,8 @@ impl IndicatorNode<FilteredCollections> for FilteredCollection {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: (),
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, OpenCollection> {
-        funnel_view(config)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn gestures<'node>(

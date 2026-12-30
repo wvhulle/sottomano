@@ -1,10 +1,6 @@
 use notulist_dictation_proxy::DictationEngine;
 use sottomano_surfaces::{
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-        simple_icons::SimpleIcon,
-    },
+    glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -16,17 +12,8 @@ use crate::media_menu::voice_dictation_group::speech_model::non_empty;
 const ONNX_RUNTIME_NAME: &str = "ONNX Runtime";
 
 #[must_use]
-pub fn idle_runtime_glyph() -> IconGlyph {
-    Phosphor::Engine(Weight::Regular).into()
-}
-
-#[must_use]
-pub fn speech_runtime_glyph(engine: &DictationEngine) -> IconGlyph {
-    if engine.inference_runtime == ONNX_RUNTIME_NAME {
-        SimpleIcon::ONNX.into()
-    } else {
-        idle_runtime_glyph()
-    }
+pub fn speech_runtime_brand(engine: &DictationEngine) -> Option<SimpleIcon> {
+    (engine.inference_runtime == ONNX_RUNTIME_NAME).then_some(SimpleIcon::ONNX)
 }
 
 #[must_use]

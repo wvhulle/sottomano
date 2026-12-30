@@ -108,6 +108,10 @@ impl Display for MobileModemGroup {
 }
 
 impl MobileModemGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::SimCard(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_indicators()
     -> BTreeMap<MobileModemIndicatorKey, Box<dyn IndicatorNode<MobileModemGroup>>> {
         let indicators: [(
@@ -201,6 +205,10 @@ impl GroupNode for MobileModemGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -218,7 +226,8 @@ impl GroupNode for MobileModemGroup {
             ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::SimCard(Weight::Regular))
+            | DrawPlacement::Handle(_) => self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {

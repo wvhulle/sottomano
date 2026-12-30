@@ -2,7 +2,8 @@ use std::hash::Hash;
 
 use iced::Subscription;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_keys::child_identity::ChildIdentity,
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    indicator_keys::child_identity::ChildIdentity,
 };
 use sottomano_toml_config::Config;
 
@@ -67,6 +68,8 @@ pub trait GroupNode:
             GroupFilling::Empty
         }
     }
+
+    fn node_glyph(&self) -> IconGlyph;
 
     fn headline<'node>(
         &'node self,

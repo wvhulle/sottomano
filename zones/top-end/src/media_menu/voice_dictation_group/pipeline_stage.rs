@@ -40,8 +40,6 @@ use sottomano_toml_config::Config;
 
 use super::{VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage};
 
-const PIPELINE_IDLE_GLYPH: Phosphor = Phosphor::Pulse(Weight::Regular);
-
 fn stage_look(stage: PipelineStage) -> StatusLook {
     match stage {
         PipelineStage::Idle | PipelineStage::Capturing => StatusLook::default(),
@@ -201,6 +199,10 @@ impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
             Presence::Unlisted
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Pulse(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
@@ -214,7 +216,7 @@ impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
                 stage_look(pipeline.activity.stage),
                 size,
             ),
-            None => IconGlyph::from(PIPELINE_IDLE_GLYPH).view(size, text_color),
+            None => self.node_glyph().view(size, text_color),
         }
     }
     fn value<'node>(

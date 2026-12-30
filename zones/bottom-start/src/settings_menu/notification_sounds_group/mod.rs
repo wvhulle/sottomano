@@ -45,7 +45,7 @@ pub enum NotificationSoundsMessage {
 pub struct NotificationSoundsGroup {
     pub indicators: BTreeMap<SoundVariant, Box<dyn IndicatorNode<NotificationSoundsGroup>>>,
     pub family: IndicatorGroupFamily,
-    pub group_glyph: Phosphor,
+    pub discovered_glyph: Phosphor,
     pub state: GroupState,
 }
 
@@ -116,7 +116,7 @@ impl NotificationSoundsGroup {
 
     fn listing(
         family: IndicatorGroupFamily,
-        group_glyph: Phosphor,
+        discovered_glyph: Phosphor,
         variants: impl IntoIterator<Item = SoundVariant>,
     ) -> Self {
         let state = GroupState::default();
@@ -131,7 +131,7 @@ impl NotificationSoundsGroup {
         Self {
             indicators,
             family,
-            group_glyph,
+            discovered_glyph,
             state,
         }
     }
@@ -148,6 +148,10 @@ impl GroupNode for NotificationSoundsGroup {
         &input.config.toast_sounds
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.discovered_glyph.into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SettingsInput<'node>,
@@ -157,7 +161,7 @@ impl GroupNode for NotificationSoundsGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(self.group_glyph)
+            icon: IconGlyph::from(self.discovered_glyph)
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

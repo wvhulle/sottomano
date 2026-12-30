@@ -95,7 +95,7 @@ impl ContainerFamily for VmwareFamily {
         does: "shut the machine down",
     }];
 
-    fn group_glyph() -> IconGlyph {
+    fn discovered_glyph() -> IconGlyph {
         Phosphor::Desktop(Weight::Regular).into()
     }
 

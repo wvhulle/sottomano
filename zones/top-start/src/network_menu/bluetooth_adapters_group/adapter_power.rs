@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -135,6 +138,10 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Power(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
@@ -142,7 +149,7 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
         _clock: Clock,
     ) -> Element<'node, BluetoothIndicatorMessage> {
         status_glyph(
-            Phosphor::Power(Weight::Regular).into(),
+            self.node_glyph(),
             power_status_look(&input.adapter.power),
             config.theme.font.icon_size_px,
         )

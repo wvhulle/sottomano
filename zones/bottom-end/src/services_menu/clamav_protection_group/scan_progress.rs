@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -201,6 +204,10 @@ impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
         input.readings.presence()
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::FileMagnifyingGlass(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
@@ -208,7 +215,7 @@ impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
         _clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
-            Phosphor::FileMagnifyingGlass(Weight::Regular).into(),
+            self.node_glyph(),
             scan_look(input.readings),
             config.theme.font.icon_size_px,
         )

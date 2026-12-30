@@ -148,6 +148,10 @@ impl IndicatorNode<SteamGame> for SteamPageLink {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.glyph.into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: RunningGameActivity<'node>,

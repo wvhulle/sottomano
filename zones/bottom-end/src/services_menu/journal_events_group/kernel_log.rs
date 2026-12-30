@@ -28,7 +28,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, SectionTable, headed_table,
@@ -53,8 +56,6 @@ use super::journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup};
 use crate::services_menu::journal_events_group::{MESSAGE_CAP, shown_while_alerting};
 
 const HOVER_CARD_ROWS: usize = 15;
-
-const KERNEL_LOG_GLYPH: Phosphor = Phosphor::LinuxLogo(Weight::Regular);
 
 fn kernel_occurrence_table_row(kernel_occurrence: &KernelOccurrence) -> TableRecord<2> {
     let message: String = kernel_occurrence
@@ -251,6 +252,10 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
         self.alerting_presence(clock.wall)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::LinuxLogo(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
@@ -258,7 +263,7 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
         clock: Clock,
     ) -> Element<'node, JournalIndicatorMessage> {
         status_glyph(
-            KERNEL_LOG_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

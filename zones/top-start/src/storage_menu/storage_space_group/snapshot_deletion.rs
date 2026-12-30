@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -113,14 +112,8 @@ impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: FilesystemInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Trash(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Trash(Weight::Regular).into()
     }
 
     fn value<'node>(

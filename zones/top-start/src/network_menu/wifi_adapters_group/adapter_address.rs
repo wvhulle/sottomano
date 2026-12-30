@@ -135,6 +135,14 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterAddress {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        InterfaceAddressIndicator {
+            family: self.family,
+        }
+        .glyph()
+        .into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: WifiAdapterInput<'node>,

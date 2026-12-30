@@ -156,6 +156,10 @@ impl GroupNode for PendingUpgradesGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowFatLinesUp(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: (),
@@ -168,15 +172,14 @@ impl GroupNode for PendingUpgradesGroup {
             icon: match placement {
                 DrawPlacement::PanelItem | DrawPlacement::Handle(_) => badged(
                     config,
-                    IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
+                    self.node_glyph()
                         .view(config.theme.font.icon_size_px, text_color),
                     self.child_input(input).badge(),
                     StatusLook::default(),
                 ),
-                DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
-                    IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
-                        .view(config.theme.font.icon_size_px, text_color)
-                }
+                DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => self
+                    .node_glyph()
+                    .view(config.theme.font.icon_size_px, text_color),
             },
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

@@ -6,12 +6,15 @@ use std::{
 };
 
 use corredo::popovers::ControlledValue;
-use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -27,7 +30,7 @@ use sottomano_toml_config::Config;
 use super::{
     super::steam_library_entries::{SteamLibraryReading, installed_entry},
     install_size::size_text,
-    steam_tools::{SteamTools, wrench_view},
+    steam_tools::SteamTools,
 };
 
 fn tool_section(
@@ -114,6 +117,12 @@ impl PanelNode for SteamTool {
     }
 }
 
+impl SteamTool {
+    pub(super) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Wrench(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<SteamTools> for SteamTool {
     fn state(&self) -> &ChildState {
         &self.state
@@ -123,14 +132,10 @@ impl IndicatorNode<SteamTools> for SteamTool {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node SteamLibraryReading,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Infallible> {
-        wrench_view(config)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
+
     fn value<'node>(
         &'node self,
         input: &'node SteamLibraryReading,

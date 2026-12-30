@@ -21,7 +21,10 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     edge_resting_form::EdgeRestingForm,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
@@ -140,6 +143,10 @@ impl IndicatorNode<ScreenEdgeGroup> for RestingFormChoice {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        resting_form_glyph(self.resting_form).into()
     }
 
     fn icon<'node>(

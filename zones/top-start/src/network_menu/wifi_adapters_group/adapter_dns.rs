@@ -5,8 +5,6 @@ use std::{
     ops::Index,
 };
 
-use corredo::theming::text_color;
-use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -22,7 +20,6 @@ use sottomano_system_readings::{
         wifi_connection::{AdapterAddressing, WifiDetailsSource},
     },
 };
-use sottomano_toml_config::Config;
 
 use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterInput, WifiIndicatorMessage};
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
@@ -105,13 +102,7 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterDns {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: WifiAdapterInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, WifiIndicatorMessage> {
-        IconGlyph::from(InterfaceDnsIndicator::GLYPH)
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        InterfaceDnsIndicator::discovered_glyph()
     }
 }

@@ -50,7 +50,7 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
     const DETAIL_TITLE: &'static str;
     const POWER_PRESSES: &'static [PowerPressText];
 
-    fn group_glyph() -> IconGlyph;
+    fn discovered_glyph() -> IconGlyph;
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>>;
 
@@ -86,7 +86,7 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
     fn member_name(member: &Self::Member) -> String;
 
     fn member_glyph(_member: &Self::Member) -> IconGlyph {
-        Self::group_glyph()
+        Self::discovered_glyph()
     }
 
     fn member_look(_member: &Self::Member) -> StatusLook {
@@ -227,8 +227,12 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each guest", FamilyMember::<Family>::listed_sections())
-                .pressed(&FamilyMember::<Family>::listed_presses()),
+            ListedIndicator::discovered(
+                Family::discovered_glyph(),
+                "Each guest",
+                FamilyMember::<Family>::listed_sections(),
+            )
+            .pressed(&FamilyMember::<Family>::listed_presses()),
         ]
     }
 
@@ -238,6 +242,10 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
 
     fn child_input(&self, (): ()) -> FamilyReadings<'_, Family> {
         self.family_readings()
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Family::discovered_glyph()
     }
 
     fn headline<'node>(
@@ -250,7 +258,7 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                Family::group_glyph(),
+                Family::discovered_glyph(),
                 self.status_look(),
                 config.theme.font.icon_size_px,
             ),

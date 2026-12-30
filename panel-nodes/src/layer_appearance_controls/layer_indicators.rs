@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, fmt::Display, hash::Hash};
 
+use sottomano_shell_themes::layer_appearance::ShellLayer;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_keys::layer_appearance_indicators::LayerIndicatorKey,
@@ -39,21 +40,26 @@ where
         + From<KeyedChildEvent<Group::ChildKey, SettingMessage>>,
     for<'node> &'node LayerAppearanceControls: From<Group::ChildInput<'node>>,
 {
+    let default_layer = LayerAppearanceControls::from(ShellLayer::Panels);
     let indicators: [(Group::ChildKey, Box<dyn IndicatorNode<Group>>); 8] = [
         (
             LayerIndicatorKey::Opacity.into(),
             Box::new(
-                SettingSlider::<Group>::new(LayerIndicatorKey::Opacity.title(), |_node, input| {
-                    let layer = shown_layer::<Group>(input);
-                    SliderReading {
-                        slider: &layer.opacity,
-                        origin: SettingOrigin::themed(
-                            layer.theme,
-                            layer.overrides.opacity,
-                            layer.theme_look.frame.opacity * PERCENT_PER_UNIT,
-                        ),
-                    }
-                })
+                SettingSlider::<Group>::new(
+                    LayerIndicatorKey::Opacity.title(),
+                    &default_layer.opacity,
+                    |_node, input| {
+                        let layer = shown_layer::<Group>(input);
+                        SliderReading {
+                            slider: &layer.opacity,
+                            origin: SettingOrigin::themed(
+                                layer.theme,
+                                layer.overrides.opacity,
+                                layer.theme_look.frame.opacity * PERCENT_PER_UNIT,
+                            ),
+                        }
+                    },
+                )
                 .resettable()
                 .present_when(presence),
             ),
@@ -63,6 +69,7 @@ where
             Box::new(
                 SettingSlider::<Group>::new(
                     LayerIndicatorKey::CornerRadius.title(),
+                    &default_layer.corner_radius,
                     |_node, input| {
                         let layer = shown_layer::<Group>(input);
                         SliderReading {
@@ -130,6 +137,7 @@ where
             Box::new(
                 SettingSlider::<Group>::new(
                     LayerIndicatorKey::ShadowSoftness.title(),
+                    &default_layer.shadow_softness,
                     |_node, input| {
                         let layer = shown_layer::<Group>(input);
                         SliderReading {
@@ -151,6 +159,7 @@ where
             Box::new(
                 SettingSlider::<Group>::new(
                     LayerIndicatorKey::ShadowOpacity.title(),
+                    &default_layer.shadow_opacity,
                     |_node, input| {
                         let layer = shown_layer::<Group>(input);
                         SliderReading {
@@ -195,6 +204,7 @@ where
             Box::new(
                 SettingSlider::<Group>::new(
                     LayerIndicatorKey::OutlineOpacity.title(),
+                    &default_layer.outline_opacity,
                     |_node, input| {
                         let layer = shown_layer::<Group>(input);
                         SliderReading {

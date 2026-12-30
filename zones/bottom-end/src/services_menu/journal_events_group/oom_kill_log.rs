@@ -28,7 +28,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -66,8 +69,6 @@ fn oom_kill_entry_table_row(oom_kill_entry: &OomKillEntry) -> TableRecord<2> {
     )
     .level(oom_kill_entry.severity)
 }
-
-const OOM_KILL_LOG_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
 
 fn live_oom_kills(
     entries: &[OomKillEntry],
@@ -229,6 +230,10 @@ impl IndicatorNode<JournalScopeGroup> for OomKillLog {
         self.alerting_presence(clock.wall)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Memory(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
@@ -236,7 +241,7 @@ impl IndicatorNode<JournalScopeGroup> for OomKillLog {
         clock: Clock,
     ) -> Element<'node, JournalIndicatorMessage> {
         status_glyph(
-            OOM_KILL_LOG_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

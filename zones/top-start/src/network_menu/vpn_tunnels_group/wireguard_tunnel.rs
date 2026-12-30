@@ -22,6 +22,7 @@ use sottomano_surfaces::{
         background_work::{logged_failure_task, source_subscription},
         clock::Clock,
     },
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::latest_source_value::LatestSourceValue,
     shell_theme::{engaged_looks::status_glyph, themed_text::panel_text},
 };
@@ -159,6 +160,10 @@ impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        tunnel_glyph(&self.tunnel)
     }
 
     fn icon<'node>(

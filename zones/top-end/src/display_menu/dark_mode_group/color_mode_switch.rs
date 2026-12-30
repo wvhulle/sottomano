@@ -128,6 +128,10 @@ impl IndicatorNode<DarkModeGroup> for ColorModeSwitch {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Moon(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: DarkModeInput<'node>,
@@ -141,10 +145,10 @@ impl IndicatorNode<DarkModeGroup> for ColorModeSwitch {
             .get()
             .map(|dark_mode| dark_mode.color_mode)
         {
-            Some(ColorMode::Light) => Phosphor::Sun(Weight::Regular),
-            Some(ColorMode::Dark) | None => Phosphor::Moon(Weight::Regular),
+            Some(ColorMode::Light) => Phosphor::Sun(Weight::Regular).into(),
+            Some(ColorMode::Dark) | None => self.node_glyph(),
         };
-        IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
+        glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
     fn value<'node>(

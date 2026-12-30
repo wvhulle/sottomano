@@ -147,6 +147,10 @@ pub fn drive_indicators() -> BTreeMap<DriveIndicatorKey, Box<dyn IndicatorNode<D
 }
 
 impl DiskDriveCard {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Cylinder(Weight::Regular).into()
+    }
+
     #[must_use]
     pub fn new(
         disk: KernelDevice,
@@ -166,7 +170,8 @@ impl DiskDriveCard {
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, DiskDriveMessage> {
-        let icon = IconGlyph::from(Phosphor::Cylinder(Weight::Regular))
+        let icon = self
+            .node_glyph()
             .view(config.theme.font.icon_size_px, text_color);
         match self.ordinal {
             DiskOrdinal::OnlyDisk => icon,
@@ -213,6 +218,7 @@ impl GroupNode for DiskDriveCard {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![ListedIndicator::discovered(
+            BcachefsMember::discovered_glyph(),
             "Each bcachefs member",
             BcachefsMember::listed_sections(),
         )]
@@ -229,6 +235,10 @@ impl GroupNode for DiskDriveCard {
             activity: &self.activity,
             group_state: &self.state,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn headline<'node>(

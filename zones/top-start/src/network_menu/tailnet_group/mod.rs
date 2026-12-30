@@ -229,9 +229,17 @@ impl GroupNode for TailnetGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each exit node", ExitNodeChoice::listed_sections())
-                .pressed(&ExitNodeChoice::listed_presses()),
-            ListedIndicator::discovered("Policy file", PolicyFile::listed_sections()),
+            ListedIndicator::discovered(
+                ExitNodeChoice::discovered_glyph(),
+                "Each exit node",
+                ExitNodeChoice::listed_sections(),
+            )
+            .pressed(&ExitNodeChoice::listed_presses()),
+            ListedIndicator::discovered(
+                PolicyFile::discovered_glyph(),
+                "Policy file",
+                PolicyFile::listed_sections(),
+            ),
         ]
     }
 
@@ -247,6 +255,10 @@ impl GroupNode for TailnetGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::Tailscale.into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -255,8 +267,9 @@ impl GroupNode for TailnetGroup {
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         let _input = self.child_input(input);
-        let icon =
-            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color);
+        let icon = self
+            .node_glyph()
+            .view(config.theme.font.icon_size_px, text_color);
         GroupHeadline {
             title: self.to_string(),
             icon,

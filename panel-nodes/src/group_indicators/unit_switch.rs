@@ -3,7 +3,6 @@ use std::borrow::Cow;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::Phosphor,
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
         latest_source_value::{CommandOutcome, LatestSourceValue},
@@ -47,7 +46,6 @@ pub enum ServiceReadiness {
 #[derive(Clone)]
 pub struct UnitSwitchFace {
     pub name: Cow<'static, str>,
-    pub icon: Phosphor,
     pub presses: SwitchPresses,
 }
 

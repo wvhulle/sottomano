@@ -217,6 +217,10 @@ impl GroupNode for OpenRouterCreditGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::OpenRouter.into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: (),
@@ -226,7 +230,8 @@ impl GroupNode for OpenRouterCreditGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(SimpleIcon::OpenRouter)
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[OpenRouterCreditKey::CreditSpend].headline_value(
                 OpenRouterCreditKey::CreditSpend,

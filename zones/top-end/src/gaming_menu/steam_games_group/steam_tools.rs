@@ -6,7 +6,7 @@ use std::{
 };
 
 use corredo::theming::text_color;
-use iced::{Element, Subscription};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
@@ -14,15 +14,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::SteamAppKey,
-    menu_handles::menu_group_keys::GamingGroupKey,
-    shell_theme::themed_text::panel_text,
+    menu_handles::menu_group_keys::GamingGroupKey, shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_kinds::SteamLibraryRole, steam_library_usage::SteamLibraryUsage,
@@ -35,11 +30,6 @@ use super::{
     steam_tool::SteamTool,
 };
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
-
-pub(super) fn wrench_view<'node, Message: 'node>(config: &Config) -> Element<'node, Message> {
-    IconGlyph::from(Phosphor::Wrench(Weight::Regular))
-        .view(config.theme.font.icon_size_px, text_color)
-}
 
 #[derive(Default)]
 pub struct SteamTools {
@@ -109,6 +99,7 @@ impl GroupNode for SteamTools {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![ListedIndicator::discovered(
+            SteamTool::discovered_glyph(),
             "Each Steam tool",
             SteamTool::listed_sections(),
         )]
@@ -128,6 +119,10 @@ impl GroupNode for SteamTools {
 
     fn child_input<'node>(&'node self, input: GamingInput<'node>) -> &'node SteamLibraryReading {
         &input.readings.library_usage
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        SteamTool::discovered_glyph()
     }
 
     fn headline<'node>(
@@ -150,7 +145,9 @@ impl GroupNode for SteamTools {
         };
         GroupHeadline {
             title: self.to_string(),
-            icon: wrench_view(config),
+            icon: self
+                .node_glyph()
+                .view(config.theme.font.icon_size_px, text_color),
             value,
             gestures: NodeGestures::default(),
         }

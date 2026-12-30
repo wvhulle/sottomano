@@ -20,7 +20,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_keys::systemd_indicators::SystemdIndicatorKey,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
@@ -42,8 +45,6 @@ use super::{
         slow_system_units_section, slow_user_units_section,
     },
 };
-
-const BOOT_TIMELINE_GLYPH: Phosphor = Phosphor::RocketLaunch(Weight::Regular);
 
 fn boot_duration_severity(timeline: &BootTimeline) -> Severity {
     match &timeline.startup_comparison {
@@ -156,6 +157,10 @@ impl IndicatorNode<SystemdManagerGroup> for BootDuration {
         NodeValue::from(input.boot).presence(|_timeline| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::RocketLaunch(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: SystemdInput<'node>,
@@ -163,7 +168,7 @@ impl IndicatorNode<SystemdManagerGroup> for BootDuration {
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
-            BOOT_TIMELINE_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery
@@ -307,6 +312,10 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
             .presence(|_timeline| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Stack(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: SystemdInput<'node>,
@@ -314,7 +323,7 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
-            Phosphor::Stack(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

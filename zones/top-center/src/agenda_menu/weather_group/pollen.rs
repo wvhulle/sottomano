@@ -5,7 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
@@ -126,8 +126,6 @@ pub fn allergen_section(concentration: &AllergenConcentration) -> SectionBody {
     )]))
 }
 
-pub const POLLEN_FALLBACK_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::Flower(Weight::Regular));
-
 fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
     Crossing::AtOrAbove.severity(
         &concentration.grains_per_cubic_metre,
@@ -236,6 +234,10 @@ impl IndicatorNode<WeatherGroup> for AllergenLevel {
             Some(_) => presence_once_located(input, Presence::Listed),
             None => Presence::Unlisted,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        allergen_glyph(self.allergen)
     }
 
     fn icon<'node>(
@@ -370,13 +372,8 @@ impl IndicatorNode<WeatherGroup> for PollenSource {
         )
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: WeatherInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, WeatherIndicatorMessage> {
-        POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Flower(Weight::Regular).into()
     }
 
     fn value<'node>(

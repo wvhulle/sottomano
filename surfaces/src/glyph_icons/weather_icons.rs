@@ -29,17 +29,18 @@ pub enum WeatherIcon {
 }
 
 impl WeatherIcon {
-    const fn svg_data(self) -> &'static [u8] {
+    #[must_use]
+    pub const fn weather_svg(self) -> WeatherSvg {
         match self {
-            WeatherIcon::Sky(condition, daylight) => sky_svg_data(condition, daylight),
-            WeatherIcon::Sprinkle => WeatherSvg::Sprinkle.svg_data(),
-            WeatherIcon::Rain => WeatherSvg::Rain.svg_data(),
-            WeatherIcon::Raindrops => WeatherSvg::Raindrops.svg_data(),
-            WeatherIcon::Raindrop => WeatherSvg::Raindrop.svg_data(),
-            WeatherIcon::Thermometer => WeatherSvg::Thermometer.svg_data(),
-            WeatherIcon::Sunrise => WeatherSvg::Sunrise.svg_data(),
-            WeatherIcon::Sunset => WeatherSvg::Sunset.svg_data(),
-            WeatherIcon::StrongWind => WeatherSvg::StrongWind.svg_data(),
+            WeatherIcon::Sky(condition, daylight) => sky_weather_svg(condition, daylight),
+            WeatherIcon::Sprinkle => WeatherSvg::Sprinkle,
+            WeatherIcon::Rain => WeatherSvg::Rain,
+            WeatherIcon::Raindrops => WeatherSvg::Raindrops,
+            WeatherIcon::Raindrop => WeatherSvg::Raindrop,
+            WeatherIcon::Thermometer => WeatherSvg::Thermometer,
+            WeatherIcon::Sunrise => WeatherSvg::Sunrise,
+            WeatherIcon::Sunset => WeatherSvg::Sunset,
+            WeatherIcon::StrongWind => WeatherSvg::StrongWind,
         }
     }
 
@@ -49,40 +50,44 @@ impl WeatherIcon {
         ink_size: f32,
         color: impl Fn(&Theme) -> Color + 'view,
     ) -> Element<'view, Message> {
-        tinted_svg_icon(self.svg_data(), ink_size / INK_FRACTION, color)
+        tinted_svg_icon(
+            self.weather_svg().svg_data(),
+            ink_size / INK_FRACTION,
+            color,
+        )
     }
 }
 
-const fn sky_svg_data(condition: WeatherCondition, daylight: Daylight) -> &'static [u8] {
+const fn sky_weather_svg(condition: WeatherCondition, daylight: Daylight) -> WeatherSvg {
     match (condition, daylight) {
-        (Clear, Day) => WeatherSvg::DaySunny.svg_data(),
-        (Clear, Night) => WeatherSvg::NightClear.svg_data(),
-        (MainlyClear, Day) => WeatherSvg::DaySunnyOvercast.svg_data(),
-        (MainlyClear, Night) => WeatherSvg::NightAltPartlyCloudy.svg_data(),
-        (PartlyCloudy, Day) => WeatherSvg::DayCloudy.svg_data(),
-        (PartlyCloudy, Night) => WeatherSvg::NightAltCloudy.svg_data(),
-        (Overcast, Day) => WeatherSvg::DayCloudyHigh.svg_data(),
-        (Overcast, Night) => WeatherSvg::NightAltCloudyHigh.svg_data(),
-        (Fog | RimeFog, Day) => WeatherSvg::DayFog.svg_data(),
-        (Fog | RimeFog, Night) => WeatherSvg::NightFog.svg_data(),
-        (Drizzle(_), Day) => WeatherSvg::DaySprinkle.svg_data(),
-        (Drizzle(_), Night) => WeatherSvg::NightAltSprinkle.svg_data(),
-        (FreezingDrizzle(_), Day) => WeatherSvg::DayRainMix.svg_data(),
-        (FreezingDrizzle(_), Night) => WeatherSvg::NightAltRainMix.svg_data(),
-        (Rain(_), Day) => WeatherSvg::DayRain.svg_data(),
-        (Rain(_), Night) => WeatherSvg::NightAltRain.svg_data(),
-        (FreezingRain(_), Day) => WeatherSvg::DaySleet.svg_data(),
-        (FreezingRain(_), Night) => WeatherSvg::NightAltSleet.svg_data(),
-        (Snow(_) | SnowShowers(_) | SnowGrains, Day) => WeatherSvg::DaySnow.svg_data(),
-        (Snow(_) | SnowShowers(_) | SnowGrains, Night) => WeatherSvg::NightAltSnow.svg_data(),
-        (RainShowers(_), Day) => WeatherSvg::DayShowers.svg_data(),
-        (RainShowers(_), Night) => WeatherSvg::NightAltShowers.svg_data(),
-        (Thunderstorm, Day) => WeatherSvg::DayThunderstorm.svg_data(),
-        (Thunderstorm, Night) => WeatherSvg::NightAltThunderstorm.svg_data(),
-        (ThunderstormWithHail(Intensity::Heavy), Day) => WeatherSvg::DayHail.svg_data(),
-        (ThunderstormWithHail(Intensity::Heavy), Night) => WeatherSvg::NightAltHail.svg_data(),
-        (ThunderstormWithHail(_), Day) => WeatherSvg::DayStormShowers.svg_data(),
-        (ThunderstormWithHail(_), Night) => WeatherSvg::NightAltStormShowers.svg_data(),
+        (Clear, Day) => WeatherSvg::DaySunny,
+        (Clear, Night) => WeatherSvg::NightClear,
+        (MainlyClear, Day) => WeatherSvg::DaySunnyOvercast,
+        (MainlyClear, Night) => WeatherSvg::NightAltPartlyCloudy,
+        (PartlyCloudy, Day) => WeatherSvg::DayCloudy,
+        (PartlyCloudy, Night) => WeatherSvg::NightAltCloudy,
+        (Overcast, Day) => WeatherSvg::DayCloudyHigh,
+        (Overcast, Night) => WeatherSvg::NightAltCloudyHigh,
+        (Fog | RimeFog, Day) => WeatherSvg::DayFog,
+        (Fog | RimeFog, Night) => WeatherSvg::NightFog,
+        (Drizzle(_), Day) => WeatherSvg::DaySprinkle,
+        (Drizzle(_), Night) => WeatherSvg::NightAltSprinkle,
+        (FreezingDrizzle(_), Day) => WeatherSvg::DayRainMix,
+        (FreezingDrizzle(_), Night) => WeatherSvg::NightAltRainMix,
+        (Rain(_), Day) => WeatherSvg::DayRain,
+        (Rain(_), Night) => WeatherSvg::NightAltRain,
+        (FreezingRain(_), Day) => WeatherSvg::DaySleet,
+        (FreezingRain(_), Night) => WeatherSvg::NightAltSleet,
+        (Snow(_) | SnowShowers(_) | SnowGrains, Day) => WeatherSvg::DaySnow,
+        (Snow(_) | SnowShowers(_) | SnowGrains, Night) => WeatherSvg::NightAltSnow,
+        (RainShowers(_), Day) => WeatherSvg::DayShowers,
+        (RainShowers(_), Night) => WeatherSvg::NightAltShowers,
+        (Thunderstorm, Day) => WeatherSvg::DayThunderstorm,
+        (Thunderstorm, Night) => WeatherSvg::NightAltThunderstorm,
+        (ThunderstormWithHail(Intensity::Heavy), Day) => WeatherSvg::DayHail,
+        (ThunderstormWithHail(Intensity::Heavy), Night) => WeatherSvg::NightAltHail,
+        (ThunderstormWithHail(_), Day) => WeatherSvg::DayStormShowers,
+        (ThunderstormWithHail(_), Night) => WeatherSvg::NightAltStormShowers,
     }
 }
 

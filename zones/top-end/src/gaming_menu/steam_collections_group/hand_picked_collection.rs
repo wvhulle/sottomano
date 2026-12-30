@@ -101,6 +101,10 @@ impl Display for HandPickedCollection {
 }
 
 impl HandPickedCollection {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Folders(Weight::Regular).into()
+    }
+
     #[must_use]
     pub fn new(collection_id: SteamCollectionId, name: NodeName) -> Self {
         let state = GroupState::default();
@@ -118,8 +122,12 @@ impl GroupNode for HandPickedCollection {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each game", CollectionGame::listed_sections())
-                .pressed(&CollectionGame::listed_presses()),
+            ListedIndicator::discovered(
+                CollectionGame::discovered_glyph(),
+                "Each game",
+                CollectionGame::listed_sections(),
+            )
+            .pressed(&CollectionGame::listed_presses()),
         ]
     }
 
@@ -132,6 +140,10 @@ impl GroupNode for HandPickedCollection {
             library: &input.readings.library_usage,
             icon_catalog: input.icon_catalog,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn headline<'node>(
@@ -147,7 +159,8 @@ impl GroupNode for HandPickedCollection {
         );
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Folders(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(panel_text(&config.theme.font, summary).into()),
             gestures: NodeGestures::default(),

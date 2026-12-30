@@ -197,6 +197,10 @@ impl IndicatorNode<LocationGroup> for PlaceFix {
             .presence(|_| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::MapPin(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
@@ -204,12 +208,14 @@ impl IndicatorNode<LocationGroup> for PlaceFix {
         _clock: Clock,
     ) -> Element<'node, Infallible> {
         let glyph = match input.get().map(|fix| &fix.fix.origin) {
-            Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular),
-            Some(FixOrigin::Pinned) => Phosphor::PushPin(Weight::Regular),
-            Some(FixOrigin::Estimated(estimate)) => deciding_source_glyph(estimate.decided_by),
-            None => Phosphor::MapPin(Weight::Regular),
+            Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular).into(),
+            Some(FixOrigin::Pinned) => Phosphor::PushPin(Weight::Regular).into(),
+            Some(FixOrigin::Estimated(estimate)) => {
+                deciding_source_glyph(estimate.decided_by).into()
+            }
+            None => self.node_glyph(),
         };
-        IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
+        glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
     fn value<'node>(

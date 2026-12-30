@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
@@ -41,7 +44,6 @@ use crate::virtualization_menu::guest_power::power_switched;
 
 pub(super) const CONTAINER_SWITCH_FACE: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Container"),
-    icon: Phosphor::ShippingContainer(Weight::Regular),
     presses: SwitchPresses {
         turning_on: "start the container",
         turning_off: "stop the container",
@@ -71,6 +73,10 @@ pub struct NspawnContainerIndicator {
 }
 
 impl NspawnContainerIndicator {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::ShippingContainer(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections()
     -> BTreeMap<NspawnContainerSection, SectionNode<NspawnContainerIndicator>> {
         BTreeMap::from([(
@@ -220,6 +226,10 @@ impl IndicatorNode<NspawnContainersGroup> for NspawnContainerIndicator {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node NspawnReadings,
@@ -227,7 +237,7 @@ impl IndicatorNode<NspawnContainersGroup> for NspawnContainerIndicator {
         _clock: Clock,
     ) -> Element<'node, NspawnSwitchPressed> {
         status_glyph(
-            Phosphor::ShippingContainer(Weight::Regular).into(),
+            self.node_glyph(),
             self.look(input),
             config.theme.font.icon_size_px,
         )

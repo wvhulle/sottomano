@@ -227,6 +227,10 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowsClockwise(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
@@ -241,7 +245,7 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(Phosphor::ArrowsClockwise(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

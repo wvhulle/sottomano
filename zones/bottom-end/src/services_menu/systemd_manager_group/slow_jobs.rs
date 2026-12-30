@@ -30,7 +30,10 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -58,8 +61,6 @@ use sottomano_toml_config::{
 };
 
 use super::{SystemdIndicatorMessage, SystemdInput, SystemdManagerGroup, unit_toast_key};
-
-const SLOW_JOBS_GLYPH: Phosphor = Phosphor::HourglassMedium(Weight::Regular);
 
 fn slow_job_table_row(slow_job: &SlowJob) -> TableRecord<2> {
     TableRecord::with_cells(
@@ -271,6 +272,10 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::HourglassMedium(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
@@ -278,7 +283,7 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
-            SLOW_JOBS_GLYPH.into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

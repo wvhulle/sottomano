@@ -16,7 +16,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -36,10 +39,6 @@ pub struct SteamFirmware {
 }
 
 impl SteamFirmware {
-    fn glyph() -> Phosphor {
-        Phosphor::ArrowCircleUp(Weight::Regular)
-    }
-
     fn status_look() -> StatusLook {
         StatusLook {
             activity: Activity::On,
@@ -161,6 +160,10 @@ impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowCircleUp(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ControllerInput<'node>,
@@ -168,7 +171,7 @@ impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
         status_glyph(
-            SteamFirmware::glyph().into(),
+            self.node_glyph(),
             SteamFirmware::status_look(),
             config.theme.font.icon_size_px,
         )

@@ -7,10 +7,9 @@ use std::{
     path::PathBuf,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
+use corredo::popovers::ControlledValue;
 use futures_rx::RxExt;
 use iced::{
-    Element,
     futures::{Stream, StreamExt, stream},
     widget::Space,
 };
@@ -247,14 +246,8 @@ impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
         NodeValue::from(input.lookup).presence(|_found| Presence::Listed)
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: WallpaperInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Infallible> {
-        IconGlyph::from(Phosphor::Image(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Image(Weight::Regular).into()
     }
 
     fn value<'node>(

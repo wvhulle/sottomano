@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{MouseGesture, latest_source_value::LatestSourceValue},
     shell_theme::{
         engaged_looks::status_glyph,
@@ -222,6 +225,10 @@ impl IndicatorNode<TailnetGroup> for TailscaleMembership {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Plugs(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,
@@ -229,7 +236,7 @@ impl IndicatorNode<TailnetGroup> for TailscaleMembership {
         clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
         status_glyph(
-            Phosphor::Plugs(Weight::Regular).into(),
+            self.node_glyph(),
             membership_status_look(input.tailscale, clock),
             config.theme.font.icon_size_px,
         )

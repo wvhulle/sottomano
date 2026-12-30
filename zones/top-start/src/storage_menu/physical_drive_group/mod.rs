@@ -2,7 +2,6 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     KeyedGroupMessage, MenuGroup, settle_discovered_groups,
 };
 use sottomano_surfaces::{
-    glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::{IndicatorGroupFamily, NodeName},
     menu_handles::menu_group_keys::StorageGroupKey,
 };
@@ -22,8 +21,6 @@ mod disk_space;
 mod disk_transfer;
 mod drive_health;
 mod drive_notices;
-
-const HARD_DRIVES_GLYPH: Phosphor = Phosphor::HardDrives(Weight::Regular);
 
 fn disk_group_title(discovery: &BlockFilesystemDiscovery, disk: &KernelDevice) -> NodeName {
     match discovery.drive_models.get(disk) {

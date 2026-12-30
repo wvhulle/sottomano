@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::Section,
     indicator_keys::controller_indicators::ControllerIndicatorKey,
     shell_theme::{
@@ -187,6 +190,10 @@ impl<Family: ControllerFamily> IndicatorNode<ControllerGroup>
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::GameController(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
@@ -194,7 +201,7 @@ impl<Family: ControllerFamily> IndicatorNode<ControllerGroup>
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
         let glyph = status_glyph(
-            Phosphor::GameController(Weight::Regular).into(),
+            self.node_glyph(),
             self.connected_controller(input).status_look(),
             config.theme.font.icon_size_px,
         );

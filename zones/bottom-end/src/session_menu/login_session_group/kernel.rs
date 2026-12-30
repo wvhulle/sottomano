@@ -139,13 +139,17 @@ impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::LinuxLogo(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: LoginSessionInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LoginSessionReading> {
-        let penguin = IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular));
+        let penguin = self.node_glyph();
         let glyph = match self.system.get() {
             Some(system) => DistributionIds {
                 distribution_names: &system.distribution_ids,

@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::theming::text_color;
-use iced::{Element, Subscription};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, Presence, SectionNode,
     panel_node::PanelNode,
@@ -161,14 +160,8 @@ impl IndicatorNode<LoginSessionGroup> for ServiceManagerIndicator {
         input.identity_presence()
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: LoginSessionInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, LoginSessionReading> {
-        IconGlyph::from(Phosphor::GearSix(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::GearSix(Weight::Regular).into()
     }
 
     fn update(

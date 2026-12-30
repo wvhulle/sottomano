@@ -215,6 +215,7 @@ impl GroupNode for DockerEnginesGroup {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                EngineContainerIndicator::discovered_glyph(),
                 "Each container",
                 EngineContainerIndicator::listed_sections(),
             )
@@ -228,6 +229,10 @@ impl GroupNode for DockerEnginesGroup {
 
     fn child_input(&self, (): ()) {}
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::Docker.into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -238,7 +243,7 @@ impl GroupNode for DockerEnginesGroup {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                IconGlyph::SimpleIcon(SimpleIcon::Docker),
+                self.node_glyph(),
                 self.status_look(),
                 config.theme.font.icon_size_px,
             ),

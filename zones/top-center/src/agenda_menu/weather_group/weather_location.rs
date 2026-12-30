@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::widget::Space;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -104,14 +104,8 @@ impl IndicatorNode<WeatherGroup> for WeatherLocation {
         NodeValue::from(input.location).presence(|_| Presence::Unlisted)
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: WeatherInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, WeatherIndicatorMessage> {
-        IconGlyph::from(Phosphor::CloudSun(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CloudSun(Weight::Regular).into()
     }
 
     fn value<'node>(

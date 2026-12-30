@@ -14,7 +14,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -180,6 +183,10 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
         NodeValue::from(&self.block).presence(block_presence)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Timer(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
@@ -187,7 +194,7 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
-            Phosphor::Timer(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

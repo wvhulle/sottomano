@@ -1,7 +1,10 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::VirtualizationGroupKey,
+    shell_theme::engaged_looks::status_glyph,
+};
 
 use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod incus_instance_indicator;
@@ -23,10 +26,7 @@ use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
-    shell_theme::{
-        engaged_looks::status_glyph,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -198,8 +198,12 @@ impl GroupNode for IncusInstancesGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each instance", IncusInstanceIndicator::listed_sections())
-                .pressed(&IncusInstanceIndicator::listed_presses()),
+            ListedIndicator::discovered(
+                Phosphor::Package(Weight::Regular).into(),
+                "Each instance",
+                IncusInstanceIndicator::listed_sections(),
+            )
+            .pressed(&IncusInstanceIndicator::listed_presses()),
         ]
     }
 
@@ -208,6 +212,10 @@ impl GroupNode for IncusInstancesGroup {
     }
 
     fn child_input(&self, (): ()) {}
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CubeFocus(Weight::Regular).into()
+    }
 
     fn headline<'node>(
         &'node self,
@@ -219,7 +227,7 @@ impl GroupNode for IncusInstancesGroup {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                Phosphor::CubeFocus(Weight::Regular).into(),
+                self.node_glyph(),
                 self.status_look(),
                 config.theme.font.icon_size_px,
             ),

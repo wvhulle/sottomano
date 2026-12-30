@@ -13,7 +13,7 @@ use iced::Element;
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_overrides::ThemeSetting};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::Phosphor,
+    glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_toml_config::Config;
@@ -217,6 +217,10 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
 
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         (self.presence)(input)
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        (self.glyph)(SwitchPosition::On).into()
     }
 
     fn icon<'node>(

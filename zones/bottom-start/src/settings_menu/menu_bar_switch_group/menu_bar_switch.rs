@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
-use iced::Element;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
@@ -163,14 +162,8 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuBarUseSwitch {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: MenuBarSwitchInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, MenuBarSwitchPress> {
-        IconGlyph::from(Phosphor::Browser(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Browser(Weight::Regular).into()
     }
 
     fn value<'node>(
@@ -258,14 +251,8 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuBarLayoutSwitch {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: MenuBarSwitchInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, MenuBarSwitchPress> {
-        IconGlyph::from(Phosphor::Tabs(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Tabs(Weight::Regular).into()
     }
 
     fn value<'node>(

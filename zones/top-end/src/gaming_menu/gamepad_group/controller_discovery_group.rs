@@ -118,6 +118,10 @@ impl GroupNode for DiscoveryGroup {
         &input.readings.gamepad_state.discovery
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Joystick(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: GamingInput<'node>,
@@ -127,7 +131,8 @@ impl GroupNode for DiscoveryGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Joystick(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(failure_marker(config, FAILED_LOOK)),
             gestures: NodeGestures::default(),

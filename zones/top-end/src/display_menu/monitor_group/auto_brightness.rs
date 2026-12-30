@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::Section,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -116,6 +119,10 @@ impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Eye(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MonitorInput<'node>,
@@ -128,8 +135,8 @@ impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
             .get()
             .map(|brightness| brightness.calibration);
         let glyph = match calibration {
-            Some(BrightnessCalibration::Fixed) => Phosphor::EyeSlash(Weight::Regular),
-            Some(BrightnessCalibration::FromWebcam) | None => Phosphor::Eye(Weight::Regular),
+            Some(BrightnessCalibration::Fixed) => Phosphor::EyeSlash(Weight::Regular).into(),
+            Some(BrightnessCalibration::FromWebcam) | None => self.node_glyph(),
         };
         let look = match calibration {
             Some(BrightnessCalibration::Fixed) => StatusLook {
@@ -138,7 +145,7 @@ impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
             },
             Some(BrightnessCalibration::FromWebcam) | None => StatusLook::default(),
         };
-        status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
+        status_glyph(glyph, look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

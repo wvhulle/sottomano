@@ -8,8 +8,8 @@ use std::{
 };
 
 use chrono::{DateTime, Local};
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, Subscription, futures::Stream};
+use corredo::popovers::ControlledValue;
+use iced::{Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
@@ -39,8 +39,6 @@ use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 use super::{ClockGroup, ClockIndicatorMessage, TICK};
 
 const LOCAL_TIME_PIN_SETTING: &str = "panel_menus.agenda.clock.local_time.pin";
-
-pub(super) const LOCAL_TIME_GLYPH: Phosphor = Phosphor::Clock(Weight::Regular);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LocalTime {
@@ -167,13 +165,8 @@ impl IndicatorNode<ClockGroup> for TimeOfDay {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: (),
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ClockIndicatorMessage> {
-        IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Clock(Weight::Regular).into()
     }
 
     fn value<'node>(

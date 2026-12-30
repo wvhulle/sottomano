@@ -224,6 +224,10 @@ impl IndicatorNode<AreaGroup> for EntityRow {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        entity_glyph(&self.entity).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: AreaInput<'node>,

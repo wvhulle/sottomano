@@ -153,9 +153,6 @@ fn starts_label(start: AgendaMoment, now: DateTime<Local>, locale: Locale) -> St
         .unwrap_or_else(|| LocalizedTimeFormat::AbbreviatedWeekday.format(&begins, locale))
 }
 
-pub const UPCOMING_EVENT_LIST_FALLBACK_GLYPH: IconGlyph =
-    IconGlyph::Phosphor(Phosphor::CalendarDots(Weight::Regular));
-
 fn upcoming_events_label(
     upcoming_events: &UpcomingEventList,
     clock: Clock,
@@ -345,6 +342,10 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CalendarDots(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: CaldavInput<'node>,
@@ -356,7 +357,7 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
             None => StatusLook::default(),
         };
         status_glyph(
-            UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
+            self.node_glyph(),
             self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )

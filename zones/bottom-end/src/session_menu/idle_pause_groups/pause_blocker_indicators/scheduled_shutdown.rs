@@ -127,6 +127,10 @@ impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Clock(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node IdleChainState,
@@ -134,7 +138,7 @@ impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
         status_glyph(
-            IconGlyph::from(Phosphor::Clock(Weight::Regular)),
+            self.node_glyph(),
             SCHEDULED_SHUTDOWN_LOOK,
             config.theme.font.icon_size_px,
         )

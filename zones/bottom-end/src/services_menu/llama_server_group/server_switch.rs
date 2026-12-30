@@ -16,6 +16,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     indicator_keys::llama_server_indicators::LlamaServerKey,
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
@@ -47,6 +51,10 @@ pub struct ServerSwitch {
 }
 
 impl ServerSwitch {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::PlugsConnected(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<ServerSwitchSection, SectionNode<ServerSwitch>> {
         BTreeMap::from([(
             ServerSwitchSection::Service,
@@ -126,6 +134,10 @@ impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
@@ -139,11 +151,7 @@ impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
             .map_or_else(StatusLook::default, |indicator| {
                 indicator.shown_status_look()
             });
-        status_glyph(
-            reading.switch.face.icon.into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

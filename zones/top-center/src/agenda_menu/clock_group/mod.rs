@@ -151,6 +151,7 @@ impl GroupNode for ClockGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![ListedIndicator::discovered(
+            ZoneClock::discovered_glyph(),
             "Each other time zone",
             ZoneClock::listed_sections(),
         )]
@@ -162,6 +163,10 @@ impl GroupNode for ClockGroup {
 
     fn child_input<'node>(&'node self, _input: AgendaInput<'node>) {}
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Watch(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: AgendaInput<'node>,
@@ -169,7 +174,8 @@ impl GroupNode for ClockGroup {
         clock: Clock,
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
-        let icon = IconGlyph::from(Phosphor::Watch(Weight::Regular))
+        let icon = self
+            .node_glyph()
             .view(config.theme.font.icon_size_px, text_color);
         GroupHeadline {
             title: self.to_string(),

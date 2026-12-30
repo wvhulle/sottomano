@@ -45,11 +45,6 @@ mod entity_row;
 mod server_setup_card;
 
 #[must_use]
-pub fn server_glyph() -> IconGlyph {
-    Phosphor::House(Weight::Regular).into()
-}
-
-#[must_use]
 pub fn server_status_look(home: &LatestSourceValue<LabelledHomeSource>) -> StatusLook {
     match home.get() {
         Some(_) => StatusLook::default(),
@@ -170,6 +165,10 @@ impl GroupNode for HomeServerGroup {
         input
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::House(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: HomeInput<'node>,
@@ -195,7 +194,7 @@ impl GroupNode for HomeServerGroup {
         };
         GroupHeadline {
             title: self.to_string(),
-            icon: status_glyph(server_glyph(), status_look, icon_size),
+            icon: status_glyph(self.node_glyph(), status_look, icon_size),
             value: HeadlineValue::Shown(value),
             gestures: NodeGestures::default(),
         }

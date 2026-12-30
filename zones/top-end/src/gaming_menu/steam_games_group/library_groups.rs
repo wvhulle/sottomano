@@ -12,7 +12,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::NodeName,
+    background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    indicator_group_key::NodeName,
     indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
@@ -137,6 +139,12 @@ impl SteamGame {
     }
 }
 
+impl SteamGame {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        SimpleIcon::Steam.into()
+    }
+}
+
 impl GroupNode for SteamGame {
     type Parent = GamingMenu;
 
@@ -146,6 +154,10 @@ impl GroupNode for SteamGame {
 
     fn child_input<'node>(&'node self, input: GamingInput<'node>) -> RunningGameActivity<'node> {
         running_activity(input.readings, self.app_id)
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn headline<'node>(

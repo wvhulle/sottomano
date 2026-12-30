@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_toml_config::Config;
@@ -89,6 +92,10 @@ impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Repeat(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
@@ -96,7 +103,7 @@ impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
         _clock: Clock,
     ) -> Element<'node, QuietIndicatorMessage> {
         status_glyph(
-            Phosphor::Repeat(Weight::Regular).into(),
+            self.node_glyph(),
             StatusLook::from(SwitchPosition::from(input.schedule_adherence)),
             config.theme.font.icon_size_px,
         )

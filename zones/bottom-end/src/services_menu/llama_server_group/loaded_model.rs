@@ -15,7 +15,10 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
@@ -123,6 +126,10 @@ pub struct LoadedModel {
 }
 
 impl LoadedModel {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Brain(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<LoadedModelSection, SectionNode<LoadedModel>> {
         BTreeMap::from([
             (
@@ -255,6 +262,10 @@ impl IndicatorNode<LlamaServerGroup> for LoadedModel {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
@@ -272,11 +283,7 @@ impl IndicatorNode<LlamaServerGroup> for LoadedModel {
                 ..StatusLook::default()
             },
         };
-        status_glyph(
-            Phosphor::Brain(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

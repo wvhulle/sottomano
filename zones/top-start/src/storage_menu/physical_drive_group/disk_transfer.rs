@@ -149,6 +149,15 @@ impl PanelNode for DiskTransferRate {
     }
 }
 
+impl DiskTransferRate {
+    const fn direction_glyph(&self) -> Phosphor {
+        match self.direction {
+            DiskTransferDirection::Read => Phosphor::TrayArrowUp(Weight::Regular),
+            DiskTransferDirection::Write => Phosphor::TrayArrowDown(Weight::Regular),
+        }
+    }
+}
+
 impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
     fn state(&self) -> &ChildState {
         &self.state
@@ -156,6 +165,10 @@ impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.direction_glyph().into()
     }
 
     fn icon<'node>(
@@ -168,11 +181,8 @@ impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
             Some(activity) => self.look(activity),
             None => StatusLook::default(),
         };
-        IconGlyph::from(match self.direction {
-            DiskTransferDirection::Read => Phosphor::TrayArrowUp(Weight::Regular),
-            DiskTransferDirection::Write => Phosphor::TrayArrowDown(Weight::Regular),
-        })
-        .view(config.theme.font.icon_size_px, look.glyph_color())
+        IconGlyph::from(self.direction_glyph())
+            .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(

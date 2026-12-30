@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, group_state_changed,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::VirtualizationGroupKey,
+    shell_theme::engaged_looks::status_glyph,
+};
 
 use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod android_container;
@@ -25,14 +28,11 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    glyph_icons::simple_icons::SimpleIcon,
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::waydroid_indicators::WaydroidKey,
-    shell_theme::{
-        engaged_looks::status_glyph,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::{
@@ -190,6 +190,10 @@ impl GroupNode for WaydroidContainerGroup {
         &self.readings
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::Android.into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -200,7 +204,7 @@ impl GroupNode for WaydroidContainerGroup {
         GroupHeadline {
             title: self.to_string(),
             icon: status_glyph(
-                IconGlyph::SimpleIcon(SimpleIcon::Android),
+                self.node_glyph(),
                 self.status_look(),
                 config.theme.font.icon_size_px,
             ),

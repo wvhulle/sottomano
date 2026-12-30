@@ -68,26 +68,7 @@ Pins are remembered across restarts. The Menus group in the [Settings](settings.
 
 ## Menus
 
-<!-- menus:start -->
-
-| Menu | Panel | Zone | Groups |
-|---|---|---|---|
-| [Hardware](hardware.md) | top | left | Power, Compute, Memory, GPU |
-| [Storage](storage.md) | top | left | Filesystem, Drive, Portable device |
-| [Network](network.md) | top | left | Reachability, Tailscale, VPN, Wi-Fi, Mobile modem, Ethernet, Bluetooth |
-| [Agenda](agenda.md) | top | middle | Clock, Calendar, Weather, Location, Quiet schedule, Notifications, Focus session |
-| [Display](display.md) | top | right | Monitor, Dark mode, Color temperature, Unsplash wallpaper |
-| [Media](media.md) | top | right | Audio, Capture, Voice dictation, Media |
-| [Gaming](gaming.md) | top | right | Controller discovery, Steam downloads, Steam tools, Steam filtered collections, Gamepads, Steam game, Steam collection |
-| [Home](home.md) | top | right | Home area |
-| [Power](power.md) | top | right | Lock, Sleep, Shut down, Leave session |
-| [Applications](applications.md) | bottom | left | App launchers |
-| [Settings](settings.md) | bottom | left | Theme, Panels, Sidebar, Tooltips, Notification popups, Screen edge, Windows, Window list, App launcher, Urgency sounds, Category sounds, Menus, Menu behaviour, App menu bar |
-| [Virtualization](virtualization.md) | bottom | right | QEMU machines, VirtualBox machines, VMware machines, microvm.nix guests, Incus instances, nspawn containers, LXC containers, Podman containers, Docker containers, Apptainer containers, Waydroid, Flatpak apps, Memory limits |
-| [Services](services.md) | bottom | right | Llama server, CI runs, Claude usage, Copilot usage, OpenRouter credit, Systemd, System journal, User journal, Malware protection, Pending upgrades, Message buses |
-| [Session](session.md) | bottom | right | Clipboard, Idle, Login session, Tray |
-
-<!-- menus:end -->
+<!-- menus -->
 
 The panels also hold the focused window's [menu bar](menu-bar.md), at the top left, and the [workspaces and window list](windows-and-workspaces.md), at the bottom left and middle.
 

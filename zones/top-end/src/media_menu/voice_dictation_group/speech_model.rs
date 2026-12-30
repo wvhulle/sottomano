@@ -61,8 +61,6 @@ fn engine_look(engine: &EngineState) -> StatusLook {
 
 const HUGGING_FACE_SITE: &str = "https://huggingface.co";
 
-pub(super) const NOTULIST_ENGINE_GLYPH: Phosphor = Phosphor::Brain(Weight::Regular);
-
 fn notulist_engine_section(speech: &NotulistEngine) -> SectionBody {
     match &speech.engine {
         EngineState::LoadingSpeechModel => {
@@ -244,6 +242,10 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
             }
         })
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Brain(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
@@ -252,15 +254,15 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
     ) -> Element<'node, VoiceIndicatorMessage> {
         let size = config.theme.font.icon_size_px;
         let Some(speech) = input.engine.get() else {
-            return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
+            return self.node_glyph().view(size, text_color);
         };
         let glyph = match &speech.engine {
             EngineState::SpeechModelReady(engine) if !engine.model_repository.is_empty() => {
-                IconGlyph::from(SimpleIcon::HuggingFace)
+                SimpleIcon::HuggingFace.into()
             }
             EngineState::SpeechModelReady(_)
             | EngineState::LoadingSpeechModel
-            | EngineState::SpeechModelUnavailable(_) => IconGlyph::from(NOTULIST_ENGINE_GLYPH),
+            | EngineState::SpeechModelUnavailable(_) => self.node_glyph(),
         };
         status_glyph(glyph, engine_look(&speech.engine), size)
     }

@@ -19,7 +19,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -63,6 +66,10 @@ pub struct LimitedCgroupIndicator {
 }
 
 impl LimitedCgroupIndicator {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Gauge(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections()
     -> BTreeMap<LimitedCgroupSection, SectionNode<LimitedCgroupIndicator>> {
         BTreeMap::from([(
@@ -215,6 +222,10 @@ impl IndicatorNode<CgroupMemoryLimitsGroup> for LimitedCgroupIndicator {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node LatestSourceValue<LimitedCgroupsSource>,
@@ -222,7 +233,7 @@ impl IndicatorNode<CgroupMemoryLimitsGroup> for LimitedCgroupIndicator {
         _clock: Clock,
     ) -> Element<'node, WatchCgroupPressed> {
         status_glyph(
-            Phosphor::Gauge(Weight::Regular).into(),
+            self.node_glyph(),
             self.look(),
             config.theme.font.icon_size_px,
         )

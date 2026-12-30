@@ -8,7 +8,6 @@ use std::{
 
 use corredo::{
     popovers::ControlledValue,
-    theming::text_color,
     value_controls::{
         PlaybackProgress, PlaybackTimeline, SeekAcceptance, SeekBar as PlaybackSeekBar, SeekMessage,
     },
@@ -195,15 +194,10 @@ impl IndicatorNode<PlayerGroup> for SeekPosition {
             CommandOffer::NotOffered => Presence::Unlisted,
         }
     }
-    fn icon<'node>(
-        &'node self,
-        _input: PlayerInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, PlayerIndicatorMessage> {
-        IconGlyph::from(Phosphor::HourglassMedium(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::HourglassMedium(Weight::Regular).into()
     }
+
     fn value<'node>(
         &'node self,
         input: PlayerInput<'node>,

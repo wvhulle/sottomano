@@ -6,8 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -186,6 +185,10 @@ pub struct MemorySlot {
 }
 
 impl MemorySlot {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Memory(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<MemorySlotSection, SectionNode<MemorySlot>> {
         BTreeMap::from([
             (
@@ -280,14 +283,8 @@ impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: MemoryInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, MemoryIndicatorMessage> {
-        IconGlyph::from(Phosphor::Memory(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn value<'node>(

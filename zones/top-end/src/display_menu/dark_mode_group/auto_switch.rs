@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::hover_card_body::Section,
     localized_text::localized_durations::duration_text,
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
@@ -135,6 +138,10 @@ impl IndicatorNode<DarkModeGroup> for AutoSwitch {
         input.readings.schedule_presence()
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Clock(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: DarkModeInput<'node>,
@@ -142,7 +149,7 @@ impl IndicatorNode<DarkModeGroup> for AutoSwitch {
         _clock: Clock,
     ) -> Element<'node, DarkModeIndicatorMessage> {
         status_glyph(
-            Phosphor::Clock(Weight::Regular).into(),
+            self.node_glyph(),
             StatusLook::from(input.readings.auto_switch.saved_schedule.auto_switch_arming),
             config.theme.font.icon_size_px,
         )

@@ -56,18 +56,21 @@ impl MenuNode for StorageMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<FilesystemCard>(
+            ListedGroup::discovered::<FilesystemCard>(
                 IndicatorGroupFamily::StorageSpace,
+                FilesystemCard::discovered_glyph(),
                 &filesystem_indicators(),
             )
             .with_discovered(FilesystemCard::discovered_indicators()),
-            ListedGroup::unfed::<DiskDriveCard>(
+            ListedGroup::discovered::<DiskDriveCard>(
                 IndicatorGroupFamily::PhysicalDrive,
+                DiskDriveCard::discovered_glyph(),
                 &drive_indicators(),
             )
             .with_discovered(DiskDriveCard::discovered_indicators()),
-            ListedGroup::unfed::<PortableDeviceCard>(
+            ListedGroup::discovered::<PortableDeviceCard>(
                 IndicatorGroupFamily::PortableDevice,
+                PortableDeviceCard::discovered_glyph(),
                 &BTreeMap::new(),
             )
             .with_discovered(PortableDeviceCard::discovered_indicators()),

@@ -227,6 +227,10 @@ impl GroupNode for ClaudeUsageGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        SimpleIcon::Claude.into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: (),
@@ -236,7 +240,8 @@ impl GroupNode for ClaudeUsageGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(SimpleIcon::Claude)
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[ClaudeUsageKey::UsageWindows].headline_value(
                 ClaudeUsageKey::UsageWindows,

@@ -60,6 +60,13 @@ const fn standing_label(standing: DefaultStanding) -> &'static str {
     }
 }
 
+pub(super) const fn flow_glyph(flow: DeviceFlow) -> Phosphor {
+    match flow {
+        DeviceFlow::Output => Phosphor::SpeakerHigh(Weight::Regular),
+        DeviceFlow::Input => Phosphor::Microphone(Weight::Regular),
+    }
+}
+
 pub struct AudioDevice {
     pub state: ChildState,
     pub device: AudioDeviceKey,
@@ -153,10 +160,7 @@ impl AudioDevice {
         audio: &AudioReading,
         placement: DevicePlacement,
     ) -> Element<'node, AudioIndicatorMessage> {
-        let glyph = IconGlyph::from(match self.flow {
-            DeviceFlow::Output => Phosphor::SpeakerHigh(Weight::Regular),
-            DeviceFlow::Input => Phosphor::Microphone(Weight::Regular),
-        });
+        let glyph = IconGlyph::from(flow_glyph(self.flow));
         let size = config.theme.font.icon_size_px;
         let unselected = status_glyph(glyph, MissingCause::Absent.status_look(), size);
         match self.standing(audio) {
@@ -223,6 +227,10 @@ impl IndicatorNode<AudioGroup> for AudioDevice {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        flow_glyph(self.flow).into()
     }
 
     fn icon<'node>(

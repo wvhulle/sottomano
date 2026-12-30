@@ -5,7 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
@@ -96,6 +96,10 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
             Some(SteamDownloadActivity::Quiet) | None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::DownloadSimple(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node ContentActivityReading,
@@ -103,7 +107,7 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
         _clock: Clock,
     ) -> Element<'node, OpenDownloads> {
         status_glyph(
-            Phosphor::DownloadSimple(Weight::Regular).into(),
+            self.node_glyph(),
             DOWNLOADING_LOOK,
             config.theme.font.icon_size_px,
         )
@@ -211,15 +215,10 @@ impl IndicatorNode<SteamDownloadsGroup> for HiddenDownloads {
             Presence::Listed
         }
     }
-    fn icon<'node>(
-        &'node self,
-        _input: &'node ContentActivityReading,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, OpenDownloads> {
-        IconGlyph::from(Phosphor::DotsThree(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::DotsThree(Weight::Regular).into()
     }
+
     fn value<'node>(
         &'node self,
         input: &'node ContentActivityReading,

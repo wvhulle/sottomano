@@ -111,6 +111,10 @@ pub struct DownloadEntry {
 }
 
 impl DownloadEntry {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Queue(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<DownloadEntrySection, SectionNode<DownloadEntry>> {
         BTreeMap::from([(
             DownloadEntrySection::Progress,
@@ -214,25 +218,33 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadEntry {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node ContentActivityReading,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenDownloads> {
-        IconGlyph::from(match self.content_entry(input) {
+        match self.content_entry(input) {
             Some(SteamContentEntry::Queued {
                 hold: QueuedUpdateHold::Suspended,
                 ..
-            }) => Phosphor::Pause(Weight::Regular),
-            Some(SteamContentEntry::Delayed { .. }) => Phosphor::ClockCountdown(Weight::Regular),
-            Some(SteamContentEntry::Downloading(_)) => Phosphor::DownloadSimple(Weight::Regular),
+            }) => Phosphor::Pause(Weight::Regular).into(),
+            Some(SteamContentEntry::Delayed { .. }) => {
+                Phosphor::ClockCountdown(Weight::Regular).into()
+            }
+            Some(SteamContentEntry::Downloading(_)) => {
+                Phosphor::DownloadSimple(Weight::Regular).into()
+            }
             Some(SteamContentEntry::Queued {
                 hold: QueuedUpdateHold::Waiting,
                 ..
             })
-            | None => Phosphor::Queue(Weight::Regular),
-        })
+            | None => self.node_glyph(),
+        }
         .view(config.theme.font.icon_size_px, text_color)
     }
     fn value<'node>(

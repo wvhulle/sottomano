@@ -97,6 +97,10 @@ impl Display for ControllerGroup {
 }
 
 impl ControllerGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Joystick(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_indicators(
         family: impl ControllerFamily,
     ) -> BTreeMap<ControllerIndicatorKey, Box<dyn IndicatorNode<ControllerGroup>>> {
@@ -162,6 +166,10 @@ impl GroupNode for ControllerGroup {
             .connected_controller(&self.custody_key)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: GamingInput<'node>,
@@ -173,7 +181,8 @@ impl GroupNode for ControllerGroup {
         let connected = &self[ControllerIndicatorKey::Connected];
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Joystick(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(connected.pinned_view(input, config, clock).map(
                 |message| {

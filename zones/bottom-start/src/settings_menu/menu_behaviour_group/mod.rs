@@ -205,6 +205,10 @@ impl GroupNode for MenuBehaviourGroup {
         input.parent_state.menu_behaviour
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CursorClick(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SettingsInput<'node>,
@@ -214,7 +218,8 @@ impl GroupNode for MenuBehaviourGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::CursorClick(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

@@ -31,7 +31,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage, loaded_engine_section,
-    speech_model::{NOTULIST_ENGINE_GLYPH, non_empty},
+    speech_model::non_empty,
 };
 
 fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
@@ -139,6 +139,10 @@ impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Brain(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
@@ -147,10 +151,7 @@ impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
     ) -> Element<'node, VoiceIndicatorMessage> {
         input
             .loaded_engine()
-            .map_or(
-                IconGlyph::from(NOTULIST_ENGINE_GLYPH),
-                inference_device_glyph,
-            )
+            .map_or(self.node_glyph(), inference_device_glyph)
             .view(config.theme.font.icon_size_px, text_color)
     }
     fn value<'node>(

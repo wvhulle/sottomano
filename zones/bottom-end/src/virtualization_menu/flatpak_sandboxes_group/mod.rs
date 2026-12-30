@@ -104,7 +104,7 @@ impl ContainerFamily for FlatpakFamily {
         does: "quit the app",
     }];
 
-    fn group_glyph() -> IconGlyph {
+    fn discovered_glyph() -> IconGlyph {
         IconGlyph::SimpleIcon(SimpleIcon::Flatpak)
     }
 

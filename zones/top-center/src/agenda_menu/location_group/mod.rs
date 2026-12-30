@@ -38,8 +38,6 @@ mod location_updates;
 mod place;
 mod radio_estimate;
 
-const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::Regular));
-
 pub struct LocationGroup {
     pub indicators: BTreeMap<LocationIndicatorKey, Box<dyn IndicatorNode<LocationGroup>>>,
     pub state: GroupState,
@@ -134,6 +132,10 @@ impl GroupNode for LocationGroup {
         input.location
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::MapPin(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: AgendaInput<'node>,
@@ -141,7 +143,9 @@ impl GroupNode for LocationGroup {
         _clock: Clock,
         _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
-        let icon = LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color);
+        let icon = self
+            .node_glyph()
+            .view(config.theme.font.icon_size_px, text_color);
         GroupHeadline {
             title: self.to_string(),
             icon,

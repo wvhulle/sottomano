@@ -43,8 +43,6 @@ use sottomano_toml_config::Config;
 use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, core_grid_sections::cpu_ranges};
 use crate::hardware_menu::compute_group::CpuClock;
 
-const X3D_CACHE_PREFERENCE_GLYPH: Phosphor = Phosphor::Warehouse(Weight::Regular);
-
 const fn favoured_role(preference: X3dCachePreference) -> CoreRole {
     match preference {
         X3dCachePreference::Cache => CoreRole::StackedCacheCores,
@@ -221,16 +219,20 @@ impl IndicatorNode<ComputeGroup> for X3dCacheMode {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Warehouse(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
-        IconGlyph::from(match self.preference.sample.get() {
-            Some(X3dCachePreference::Frequency) => Phosphor::Speedometer(Weight::Regular),
-            Some(X3dCachePreference::Cache) | None => X3D_CACHE_PREFERENCE_GLYPH,
-        })
+        match self.preference.sample.get() {
+            Some(X3dCachePreference::Frequency) => Phosphor::Speedometer(Weight::Regular).into(),
+            Some(X3dCachePreference::Cache) | None => self.node_glyph(),
+        }
         .view(config.theme.font.icon_size_px, text_color)
     }
 

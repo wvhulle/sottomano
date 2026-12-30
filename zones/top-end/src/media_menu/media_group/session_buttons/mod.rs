@@ -131,6 +131,10 @@ impl IndicatorNode<PlayerGroup> for StopButton {
             CommandOffer::NotOffered => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Stop(Activity::Off.weight()).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PlayerInput<'node>,
@@ -255,6 +259,10 @@ impl IndicatorNode<PlayerGroup> for QuitButton {
             CommandOffer::NotOffered => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Power(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PlayerInput<'node>,
@@ -272,7 +280,7 @@ impl IndicatorNode<PlayerGroup> for QuitButton {
         ControlledValue::Uncontrolled(configured_confirm_button(
             &input.readings.quit_button,
             config,
-            Phosphor::Power(Weight::Regular),
+            self.node_glyph(),
             PlayerIndicatorMessage::Quit,
             PlayerIndicatorMessage::CancelQuit,
         ))

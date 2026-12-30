@@ -42,8 +42,6 @@ use super::{
     cpu_load::busy_level,
 };
 
-const CPU_CHIPLET_LOAD_GLYPH: Phosphor = Phosphor::SquaresFour(Weight::Regular);
-
 enum CoreDeepIdle {
     Measured(Ratio),
     Unmeasured,
@@ -234,6 +232,10 @@ impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::SquaresFour(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
@@ -249,7 +251,7 @@ impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
             Some(busiest_load) => chiplet_look(busiest_load, config),
             None => StatusLook::default(),
         };
-        IconGlyph::from(CPU_CHIPLET_LOAD_GLYPH)
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

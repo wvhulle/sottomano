@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -177,6 +180,10 @@ impl IndicatorNode<TailnetGroup> for ExitOffer {
         running_presence(input.tailscale)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Broadcast(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,
@@ -184,7 +191,7 @@ impl IndicatorNode<TailnetGroup> for ExitOffer {
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
         status_glyph(
-            Phosphor::Broadcast(Weight::Regular).into(),
+            self.node_glyph(),
             offer_status_look(input.tailscale),
             config.theme.font.icon_size_px,
         )

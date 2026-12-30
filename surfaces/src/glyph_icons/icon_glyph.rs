@@ -29,6 +29,24 @@ impl IconGlyph {
     }
 
     #[must_use]
+    pub const fn svg_data(self) -> &'static [u8] {
+        match self {
+            IconGlyph::Phosphor(icon) => icon.svg_data(),
+            IconGlyph::SimpleIcon(icon) => icon.svg_data(),
+            IconGlyph::WeatherIcon(icon) => icon.weather_svg().svg_data(),
+        }
+    }
+
+    #[must_use]
+    pub fn slug(self) -> String {
+        match self {
+            IconGlyph::Phosphor(icon) => format!("phosphor-{}", icon.slug()),
+            IconGlyph::SimpleIcon(icon) => format!("simple-{}", icon.slug()),
+            IconGlyph::WeatherIcon(icon) => format!("weather-{}", icon.weather_svg().slug()),
+        }
+    }
+
+    #[must_use]
     pub fn view<'view, Message: 'view>(
         self,
         size: f32,

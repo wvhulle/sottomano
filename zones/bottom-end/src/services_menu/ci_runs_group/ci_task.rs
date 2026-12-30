@@ -23,6 +23,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
@@ -226,6 +227,10 @@ impl IndicatorNode<CiRunsGroup> for CiTaskIndicator {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.runner_kind.runner_icon()
     }
 
     fn icon<'node>(

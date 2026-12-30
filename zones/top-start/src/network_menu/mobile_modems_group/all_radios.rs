@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -111,6 +114,10 @@ impl IndicatorNode<MobileModemGroup> for AllMobileRadios {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CellSignalFull(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,
@@ -118,11 +125,11 @@ impl IndicatorNode<MobileModemGroup> for AllMobileRadios {
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {
         let glyph = match input.any_radio_power {
-            RadioPower::On => Phosphor::CellSignalFull(Weight::Regular),
-            RadioPower::Off => Phosphor::CellSignalSlash(Weight::Regular),
+            RadioPower::On => self.node_glyph(),
+            RadioPower::Off => Phosphor::CellSignalSlash(Weight::Regular).into(),
         };
         status_glyph(
-            glyph.into(),
+            glyph,
             StatusLook::from(SwitchPosition::from(input.any_radio_power)),
             config.theme.font.icon_size_px,
         )

@@ -1,9 +1,10 @@
 use std::{collections::BTreeMap, fmt::Display, hash::Hash};
 
-use corredo::{popovers::ControlledValue, press_actions::PressAction};
+use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
     indicator_keys::child_identity::ChildIdentity,
     node_paths::{IndicatorPath, PlacedChild},
@@ -56,12 +57,17 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
         Presence::Listed
     }
 
+    fn node_glyph(&self) -> IconGlyph;
+
     fn icon<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        _input: Group::ChildInput<'node>,
         config: &'node Config,
-        clock: Clock,
-    ) -> Element<'node, Group::ChildMessage>;
+        _clock: Clock,
+    ) -> Element<'node, Group::ChildMessage> {
+        self.node_glyph()
+            .view(config.theme.font.icon_size_px, text_color)
+    }
 
     fn value<'node>(
         &'node self,

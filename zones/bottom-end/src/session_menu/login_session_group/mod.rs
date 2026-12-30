@@ -213,6 +213,10 @@ impl GroupNode for LoginSessionGroup {
         self.readings.input()
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::StackSimple(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SessionInput<'node>,
@@ -222,7 +226,8 @@ impl GroupNode for LoginSessionGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

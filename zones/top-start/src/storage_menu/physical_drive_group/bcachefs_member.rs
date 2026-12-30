@@ -115,6 +115,10 @@ pub struct BcachefsMember {
 }
 
 impl BcachefsMember {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::HardDrives(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<BcachefsMemberSection, SectionNode<BcachefsMember>>
     {
         BTreeMap::from([(
@@ -210,6 +214,10 @@ impl IndicatorNode<DiskDriveCard> for BcachefsMember {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,
@@ -221,7 +229,7 @@ impl IndicatorNode<DiskDriveCard> for BcachefsMember {
             ..StatusLook::default()
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

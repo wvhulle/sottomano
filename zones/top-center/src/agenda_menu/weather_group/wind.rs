@@ -119,6 +119,10 @@ impl IndicatorNode<WeatherGroup> for WindForce {
         presence_once_located(input, Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        WeatherIcon::StrongWind.into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
@@ -133,7 +137,7 @@ impl IndicatorNode<WeatherGroup> for WindForce {
             ..StatusLook::default()
         };
         status_glyph(
-            IconGlyph::from(WeatherIcon::StrongWind),
+            self.node_glyph(),
             self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )

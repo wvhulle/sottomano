@@ -28,6 +28,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
+        icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
         weather_icons::WeatherIcon,
     },
@@ -45,8 +46,8 @@ const MINUTES_PER_DAY: f32 = 24.0 * 60.0;
 const CLOCK_STEP_MINUTES: f32 = 15.0;
 const CLOCK_MINUTES: RangeInclusive<f32> = 0.0..=(MINUTES_PER_DAY - CLOCK_STEP_MINUTES);
 
-fn new_clock_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
-    SliderControl::new(name, CLOCK_MINUTES, icon)
+fn new_clock_slider(slider: QuietSlider) -> SliderControl {
+    SliderControl::new(slider.title(), CLOCK_MINUTES, slider.glyph())
         .scroll_step(CLOCK_STEP_MINUTES)
         .slider_step(CLOCK_STEP_MINUTES)
         .readout(|minutes, _| clock_text(clock_at(minutes)))
@@ -96,6 +97,14 @@ impl QuietSlider {
             QuietSlider::ScreenOff => "Screen off while quiet",
         }
     }
+
+    const fn glyph(self) -> IconGlyph {
+        match self {
+            QuietSlider::Start => IconGlyph::WeatherIcon(WeatherIcon::Sunset),
+            QuietSlider::End => IconGlyph::WeatherIcon(WeatherIcon::Sunrise),
+            QuietSlider::ScreenOff => IconGlyph::Phosphor(Phosphor::Monitor(Weight::Regular)),
+        }
+    }
 }
 
 pub struct QuietSliders {
@@ -107,12 +116,12 @@ pub struct QuietSliders {
 impl Default for QuietSliders {
     fn default() -> Self {
         Self {
-            quiet_from: new_clock_slider(QuietSlider::Start.title(), WeatherIcon::Sunset),
-            quiet_until: new_clock_slider(QuietSlider::End.title(), WeatherIcon::Sunrise),
+            quiet_from: new_clock_slider(QuietSlider::Start),
+            quiet_until: new_clock_slider(QuietSlider::End),
             screen_off: SliderControl::new(
                 QuietSlider::ScreenOff.title(),
                 0.0..=MAX_POSITION,
-                Phosphor::Monitor(Weight::Regular),
+                QuietSlider::ScreenOff.glyph(),
             )
             .readout(|value, locale| match timeout_at(value) {
                 IdleTimeout::After(offset) => format!("+{}", duration_text(offset, locale)),
@@ -234,6 +243,10 @@ impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.slider.glyph()
     }
 
     fn icon<'node>(

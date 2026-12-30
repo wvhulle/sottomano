@@ -3,7 +3,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, indicator_state_changed,
     replace_indicators,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::MediaGroupKey,
+};
 
 use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 mod capture_readings;
@@ -33,10 +35,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::{IndicatorGroupFamily, NodeName},
     indicator_keys::capture_indicators::CapturingAppKey,
 };
@@ -163,8 +162,12 @@ impl GroupNode for CaptureGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each recording app", CapturingApp::listed_sections())
-                .pressed(&CapturingApp::listed_presses()),
+            ListedIndicator::discovered(
+                CapturingApp::discovered_glyph(),
+                "Each recording app",
+                CapturingApp::listed_sections(),
+            )
+            .pressed(&CapturingApp::listed_presses()),
         ]
     }
 
@@ -185,6 +188,10 @@ impl GroupNode for CaptureGroup {
             graph: &input.audio_session.graph,
             camera_holders: input.camera_holders,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Record(Weight::Regular).into()
     }
 
     fn headline<'node>(
@@ -212,7 +219,8 @@ impl GroupNode for CaptureGroup {
         };
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Record(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value,
             gestures: NodeGestures::default(),

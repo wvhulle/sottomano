@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::widget::Space;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, MissingCause, NodeValue, Presence, SectionNode,
     panel_node::PanelNode,
@@ -115,14 +115,8 @@ impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: TailnetInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, TailnetIndicatorMessage> {
-        IconGlyph::from(Phosphor::SignOut(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::SignOut(Weight::Regular).into()
     }
 
     fn value<'node>(

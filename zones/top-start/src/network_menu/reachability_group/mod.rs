@@ -197,6 +197,10 @@ impl GroupNode for ReachabilityGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::GlobeSimple(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -215,7 +219,8 @@ impl GroupNode for ReachabilityGroup {
                 ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
+            | DrawPlacement::Handle(_) => self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {

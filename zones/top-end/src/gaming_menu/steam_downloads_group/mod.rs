@@ -1,7 +1,9 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, indicator_state_changed,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::GamingGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::GamingGroupKey,
+};
 
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
 mod download_entry;
@@ -25,10 +27,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::{SteamAppKey, SteamDownloadIndicatorKey},
@@ -193,8 +192,12 @@ impl GroupNode for SteamDownloadsGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each waiting download", DownloadEntry::listed_sections())
-                .pressed(&DownloadEntry::listed_presses()),
+            ListedIndicator::discovered(
+                DownloadEntry::discovered_glyph(),
+                "Each waiting download",
+                DownloadEntry::listed_sections(),
+            )
+            .pressed(&DownloadEntry::listed_presses()),
         ]
     }
 
@@ -213,6 +216,10 @@ impl GroupNode for SteamDownloadsGroup {
         &input.readings.content_activity
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Queue(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: GamingInput<'node>,
@@ -221,8 +228,8 @@ impl GroupNode for SteamDownloadsGroup {
         placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         let glyph = match download_activity(&input.readings.content_activity) {
-            SteamDownloadActivity::Downloading => Phosphor::DownloadSimple(Weight::Regular),
-            SteamDownloadActivity::Quiet => Phosphor::Queue(Weight::Regular),
+            SteamDownloadActivity::Downloading => Phosphor::DownloadSimple(Weight::Regular).into(),
+            SteamDownloadActivity::Quiet => self.node_glyph(),
         };
         let value = match download_activity(&input.readings.content_activity) {
             SteamDownloadActivity::Downloading => self[SteamDownloadIndicatorKey::Rate]
@@ -243,7 +250,7 @@ impl GroupNode for SteamDownloadsGroup {
         };
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color),
+            icon: glyph.view(config.theme.font.icon_size_px, text_color),
             value,
             gestures,
         }

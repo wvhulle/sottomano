@@ -5,8 +5,7 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode},
@@ -132,14 +131,8 @@ impl IndicatorNode<DiskDriveCard> for DiskSpace {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: DriveInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, DriveIndicatorMessage> {
-        IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::HardDrive(Weight::Regular).into()
     }
 
     fn value<'node>(

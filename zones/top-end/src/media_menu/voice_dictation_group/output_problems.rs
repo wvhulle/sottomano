@@ -42,8 +42,6 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage};
 
-const OUTPUT_PROBLEMS_GLYPH: Phosphor = Phosphor::Keyboard(Weight::Regular);
-
 fn problems_look(output: &NotulistOutputProblems) -> StatusLook {
     if output.problems.is_empty() {
         StatusLook::default()
@@ -154,6 +152,10 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
             NodeValue::Missing(cause) => cause.presence(),
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Keyboard(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
@@ -161,7 +163,7 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
         clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
         let size = config.theme.font.icon_size_px;
-        let glyph = IconGlyph::from(OUTPUT_PROBLEMS_GLYPH);
+        let glyph = self.node_glyph();
         let Some(output) = self.problems.get() else {
             return glyph.view(size, text_color);
         };

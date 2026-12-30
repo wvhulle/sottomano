@@ -20,26 +20,34 @@ pub struct WindowStylingControls {
     pub window_tagging: CompositorFeatureSupport,
 }
 
+pub(super) fn corner_radius_slider() -> SliderControl {
+    SliderControl::new(
+        WindowStylingIndicatorKey::CornerRadius.title(),
+        0.0..=24.0,
+        Phosphor::FrameCorners(Weight::Regular),
+    )
+    .icon_only()
+    .readout(|value, _| format!("{} px", value.round()))
+}
+
+pub(super) fn gaps_slider() -> SliderControl {
+    SliderControl::new(
+        WindowStylingIndicatorKey::Gaps.title(),
+        0.0..=48.0,
+        Phosphor::Columns(Weight::Regular),
+    )
+    .icon_only()
+    .readout(|value, _| format!("{} px", value.round()))
+}
+
 impl From<CompositorRulesFile> for WindowStylingControls {
     fn from(rules_file: CompositorRulesFile) -> Self {
         let defaults = CompositorStyling::default();
         let mut styling_controls = Self {
             rules_file,
             blur_depth: defaults.blur_depth,
-            corner_radius: SliderControl::new(
-                WindowStylingIndicatorKey::CornerRadius.title(),
-                0.0..=24.0,
-                Phosphor::FrameCorners(Weight::Regular),
-            )
-            .icon_only()
-            .readout(|value, _| format!("{} px", value.round())),
-            gaps: SliderControl::new(
-                WindowStylingIndicatorKey::Gaps.title(),
-                0.0..=48.0,
-                Phosphor::Columns(Weight::Regular),
-            )
-            .icon_only()
-            .readout(|value, _| format!("{} px", value.round())),
+            corner_radius: corner_radius_slider(),
+            gaps: gaps_slider(),
             switch_heat: SwitchHeatBorders::default(),
             window_tagging: CompositorFeatureSupport::Missing,
         };

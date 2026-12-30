@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, Subscription, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
     panel_node::PanelNode,
@@ -145,14 +145,8 @@ impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: ComputeInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ComputeIndicatorMessage> {
-        IconGlyph::from(Phosphor::Lightning(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Lightning(Weight::Regular).into()
     }
 
     fn value<'node>(

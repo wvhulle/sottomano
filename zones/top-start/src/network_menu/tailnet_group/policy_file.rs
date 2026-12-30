@@ -6,8 +6,7 @@ use std::{
     path::PathBuf,
 };
 
-use corredo::theming::text_color;
-use iced::{Element, Subscription, alignment::Horizontal};
+use iced::{Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, Presence, SectionNode,
     panel_node::PanelNode,
@@ -139,6 +138,10 @@ pub enum PolicyFileSection {
 }
 
 impl PolicyFile {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Scroll(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<PolicyFileSection, SectionNode<PolicyFile>> {
         BTreeMap::from([
             (
@@ -224,14 +227,8 @@ impl IndicatorNode<TailnetGroup> for PolicyFile {
         running_presence(input.tailscale)
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: TailnetInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, TailnetIndicatorMessage> {
-        IconGlyph::from(Phosphor::Scroll(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn update(

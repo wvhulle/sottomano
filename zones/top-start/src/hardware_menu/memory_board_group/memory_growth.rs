@@ -254,6 +254,10 @@ impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::TrendUp(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
@@ -265,7 +269,7 @@ impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
             .indicator()
             .recovery
             .shown_look(StatusLook::default(), clock);
-        IconGlyph::from(Phosphor::TrendUp(Weight::Regular))
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

@@ -94,8 +94,9 @@ impl MenuNode for MediaMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<PlayerGroup>(
+            ListedGroup::discovered::<PlayerGroup>(
                 IndicatorGroupFamily::Media,
+                PlayerGroup::discovered_glyph(),
                 &PlayerGroup::listed_indicators(),
             )
             .with_discovered(PlayerGroup::discovered_indicators()),

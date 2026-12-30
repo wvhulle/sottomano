@@ -139,6 +139,7 @@ impl GroupNode for TrayGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![ListedIndicator::discovered(
+            TrayItemIndicator::discovered_glyph(),
             "Each tray item",
             TrayItemIndicator::listed_sections(),
         )]
@@ -160,6 +161,10 @@ impl GroupNode for TrayGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::DotsThreeVertical(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SessionInput<'node>,
@@ -169,7 +174,8 @@ impl GroupNode for TrayGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

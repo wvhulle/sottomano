@@ -16,7 +16,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -32,10 +35,6 @@ pub struct SteamRadio {
 }
 
 impl SteamRadio {
-    fn glyph() -> Phosphor {
-        Phosphor::CellSignalHigh(Weight::Regular)
-    }
-
     fn status_look() -> StatusLook {
         StatusLook::default()
     }
@@ -149,6 +148,10 @@ impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::CellSignalHigh(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ControllerInput<'node>,
@@ -156,7 +159,7 @@ impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
         status_glyph(
-            SteamRadio::glyph().into(),
+            self.node_glyph(),
             SteamRadio::status_look(),
             config.theme.font.icon_size_px,
         )

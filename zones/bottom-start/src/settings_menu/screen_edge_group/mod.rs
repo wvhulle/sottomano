@@ -80,6 +80,7 @@ pub struct ScreenEdgeGroup {
 impl Default for ScreenEdgeGroup {
     fn default() -> Self {
         let state = GroupState::default();
+        let default_controls = EdgeShadowControls::default();
         let mut indicators = {
             let indicators: [(
                 ScreenEdgeIndicatorKey,
@@ -112,6 +113,7 @@ impl Default for ScreenEdgeGroup {
                     Box::new(
                         SettingSlider::<ScreenEdgeGroup>::new(
                             ScreenEdgeIndicatorKey::EdgeShadowOpacity.title(),
+                            &default_controls.opacity,
                             |_node, input| {
                                 let shadow_controls = input.shadow_controls;
                                 SliderReading {
@@ -133,6 +135,7 @@ impl Default for ScreenEdgeGroup {
                     Box::new(
                         SettingSlider::<ScreenEdgeGroup>::new(
                             ScreenEdgeIndicatorKey::EdgeShadowReach.title(),
+                            &default_controls.reach_px,
                             |_node, input| {
                                 let shadow_controls = input.shadow_controls;
                                 SliderReading {
@@ -238,6 +241,10 @@ impl GroupNode for ScreenEdgeGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::SquareHalfBottom(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SettingsInput<'node>,
@@ -247,7 +254,8 @@ impl GroupNode for ScreenEdgeGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::SquareHalfBottom(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

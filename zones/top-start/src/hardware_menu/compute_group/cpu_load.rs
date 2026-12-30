@@ -41,8 +41,6 @@ use uom::si::f64::Ratio;
 
 use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput};
 
-const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
-
 pub(super) fn busy_level(busy: Ratio, cpu_load: SeverityLimits<Percentage>) -> Severity {
     Crossing::Above.severity(&busy, &cpu_load.converted())
 }
@@ -124,6 +122,10 @@ impl IndicatorNode<ComputeGroup> for CpuLoad {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Cpu(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
@@ -135,7 +137,8 @@ impl IndicatorNode<ComputeGroup> for CpuLoad {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(CPU_LOAD_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
+        self.node_glyph()
+            .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(

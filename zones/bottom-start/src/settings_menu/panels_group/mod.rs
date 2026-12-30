@@ -52,7 +52,7 @@ use sottomano_shell_themes::{
     theme_overrides::PanelFramingOverrides,
 };
 
-use self::panel_settings::PanelFramingControls;
+use self::panel_settings::{PanelFramingControls, PanelSettings};
 
 #[derive(Debug, Clone)]
 pub enum PanelsMessage {
@@ -87,6 +87,7 @@ pub struct PanelsGroup {
 impl Default for PanelsGroup {
     fn default() -> Self {
         let state = GroupState::default();
+        let default_settings = PanelSettings::default();
         let mut indicators = layer_indicators::<PanelsGroup>(|_input| Presence::Listed);
         let group_indicators: [(PanelsIndicatorKey, Box<dyn IndicatorNode<PanelsGroup>>); 3] = [
             (
@@ -94,6 +95,7 @@ impl Default for PanelsGroup {
                 Box::new(
                     SettingSlider::<PanelsGroup>::new(
                         PanelsIndicatorKey::FloatOffset.title(),
+                        &default_settings.framing_controls.float_offset,
                         |_node, input| {
                             let framing_controls = input.framing_controls;
                             SliderReading {
@@ -205,6 +207,10 @@ impl GroupNode for PanelsGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Rows(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: SettingsInput<'node>,
@@ -214,7 +220,8 @@ impl GroupNode for PanelsGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::Rows(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

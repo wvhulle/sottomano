@@ -13,7 +13,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         input_report_sections::{KernelErrorListing, KernelErrorSpan, ListedKernelError},
@@ -212,6 +215,10 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Bluetooth(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
@@ -219,13 +226,13 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
         clock: Clock,
     ) -> Element<'node, BluetoothIndicatorMessage> {
         let glyph = match input.adapter.power {
-            AdapterPower::On(_) | AdapterPower::SwitchingOn => Phosphor::Bluetooth(Weight::Regular),
+            AdapterPower::On(_) | AdapterPower::SwitchingOn => self.node_glyph(),
             AdapterPower::Off | AdapterPower::SwitchingOff => {
-                Phosphor::BluetoothSlash(Weight::Regular)
+                Phosphor::BluetoothSlash(Weight::Regular).into()
             }
         };
         status_glyph(
-            glyph.into(),
+            glyph,
             radio_status_look(input, clock),
             config.theme.font.icon_size_px,
         )

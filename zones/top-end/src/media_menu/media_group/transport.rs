@@ -82,6 +82,16 @@ impl TransportKind {
         }
     }
 
+    const fn resting_press(self) -> TransportPress {
+        match self {
+            TransportKind::Shuffle => TransportPress::ShuffleQueue,
+            TransportKind::Previous => TransportPress::PreviousTrack,
+            TransportKind::PlayOrPause => TransportPress::Play,
+            TransportKind::Next => TransportPress::NextTrack,
+            TransportKind::Loop => TransportPress::LoopPlaylist,
+        }
+    }
+
     fn offered_press(self, media: &Media) -> PressOffer<TransportPress> {
         let offered = |offer, press| match offer {
             CommandOffer::Offered => PressOffer::Offered(press),
@@ -284,6 +294,10 @@ impl IndicatorNode<PlayerGroup> for TransportControl {
             PressOffer::Unoffered => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        self.kind.resting_press().face().glyph.into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,

@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, alignment::Horizontal};
+use corredo::popovers::ControlledValue;
+use iced::alignment::Horizontal;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
@@ -87,6 +87,10 @@ pub struct ContextFill {
 }
 
 impl ContextFill {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Scroll(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<ContextFillSection, SectionNode<ContextFill>> {
         BTreeMap::from([(
             ContextFillSection::Slots,
@@ -159,14 +163,8 @@ impl IndicatorNode<LlamaServerGroup> for ContextFill {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node LlamaServerReadings,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ServerSwitchPressed> {
-        IconGlyph::from(Phosphor::Scroll(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
     }
 
     fn value<'node>(

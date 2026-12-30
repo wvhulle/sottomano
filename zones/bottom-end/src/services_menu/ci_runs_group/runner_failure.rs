@@ -12,6 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
     indicator_keys::ci_run_indicators::CiRunnerKind,
     shell_theme::{
@@ -133,6 +134,10 @@ impl IndicatorNode<CiRunsGroup> for CiRunnerFailure {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.runner_kind.runner_icon()
     }
 
     fn icon<'node>(

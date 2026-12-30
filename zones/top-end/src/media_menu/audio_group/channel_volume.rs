@@ -23,6 +23,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
@@ -37,7 +38,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{AudioGroup, AudioIndicatorMessage, AudioInput, resolved_levels, volume_presence};
+use super::{
+    AudioGroup, AudioIndicatorMessage, AudioInput, channel_level_control::channel_glyph,
+    resolved_levels, volume_presence,
+};
 
 pub struct ChannelVolume {
     pub state: ChildState,
@@ -163,6 +167,10 @@ impl IndicatorNode<AudioGroup> for ChannelVolume {
 
     fn presence(&self, input: AudioInput<'_>, _clock: Clock) -> Presence {
         volume_presence(self.kind, input.graph)
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        channel_glyph(self.kind).into()
     }
 
     fn icon<'node>(

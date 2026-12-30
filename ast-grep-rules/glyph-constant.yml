@@ -1,0 +1,54 @@
+id: glyph-constant
+language: rust
+severity: error
+message: "`$NAME` defines a glyph away from the node that shows it."
+labels:
+  NAME:
+    style: primary
+    message: write the glyph on the node instead
+note: Return the glyph from the node's `node_glyph`, or from `discovered_glyph` for a node that only exists once discovered, and draw `self.node_glyph()`. The default `icon` already does so. A constant that holds a glyph inside a struct or array, and a function without parameters that returns one, count as glyph constants too.
+rule:
+  any:
+    - matches: constant-holding-glyph
+    - matches: parameterless-glyph-function
+utils:
+  constant-holding-glyph:
+    all:
+      - any:
+          - kind: const_item
+          - kind: static_item
+      - has:
+          field: name
+          pattern: $NAME
+      - any:
+          - has:
+              field: type
+              regex: \b(Phosphor|SimpleIcon|WeatherIcon|IconGlyph|NodeIcon)\b
+          - has:
+              field: value
+              any:
+                - matches: glyph-path
+                - has:
+                    matches: glyph-path
+                    stopBy: end
+  glyph-path:
+    kind: scoped_identifier
+    regex: ^(\w+::)*(Phosphor|SimpleIcon|WeatherIcon|IconGlyph)::\w+$
+  parameterless-glyph-function:
+    all:
+      - any:
+          - kind: function_item
+          - kind: function_signature_item
+      - has:
+          field: name
+          pattern: $NAME
+      - has:
+          field: parameters
+          regex: ^\(\s*\)$
+      - has:
+          field: return_type
+          regex: ^(Phosphor|SimpleIcon|WeatherIcon|IconGlyph)$
+      - not:
+          has:
+            field: name
+            regex: ^discovered_glyph$

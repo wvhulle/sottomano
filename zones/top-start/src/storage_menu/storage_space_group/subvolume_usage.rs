@@ -7,8 +7,8 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::widget::Space;
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::icon_glyph::IconGlyph,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         latest_source_value::combined_section,
@@ -39,10 +42,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
-use super::{
-    SUBVOLUME_USAGE_GLYPH,
-    mounted_filesystem_group::{FilesystemCard, FilesystemInput},
-};
+use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
 
 struct SubvolumeUsageIndicator<'view> {
     pub subvolume: &'view BcachefsSubvolume,
@@ -233,6 +233,12 @@ impl PanelNode for SubvolumeSpace {
     }
 }
 
+impl SubvolumeSpace {
+    pub(super) fn discovered_glyph() -> IconGlyph {
+        Phosphor::FolderSimple(Weight::Regular).into()
+    }
+}
+
 impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
     fn state(&self) -> &ChildState {
         &self.state
@@ -242,13 +248,8 @@ impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: FilesystemInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        SubvolumeSpace::discovered_glyph()
     }
 
     fn value<'node>(
@@ -342,13 +343,8 @@ impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: FilesystemInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        SubvolumeSpace::discovered_glyph()
     }
 
     fn value<'node>(

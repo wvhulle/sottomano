@@ -1,7 +1,10 @@
 use std::net::IpAddr;
 
 use sottomano_surfaces::{
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -71,7 +74,9 @@ pub struct InterfaceDnsIndicator;
 
 impl InterfaceDnsIndicator {
     pub const NAME: &str = "DNS";
-    pub const GLYPH: Phosphor = Phosphor::AddressBook(Weight::Regular);
+    pub fn discovered_glyph() -> IconGlyph {
+        Phosphor::AddressBook(Weight::Regular).into()
+    }
 }
 
 pub fn signal_level(quality: i64) -> Severity {

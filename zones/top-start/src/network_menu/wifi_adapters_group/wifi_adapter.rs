@@ -148,6 +148,10 @@ impl Display for WifiAdapterGroup {
 }
 
 impl WifiAdapterGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::Broadcast(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_indicators()
     -> BTreeMap<WifiAdapterIndicatorKey, Box<dyn IndicatorNode<WifiAdapterGroup>>> {
         let indicators: [(
@@ -262,6 +266,10 @@ impl GroupNode for WifiAdapterGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -279,7 +287,8 @@ impl GroupNode for WifiAdapterGroup {
             ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
+            | DrawPlacement::Handle(_) => self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {

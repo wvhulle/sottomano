@@ -42,7 +42,7 @@ use crate::hardware_menu::power_group::{
 const RANGE: RangeInclusive<f32> = 0.0..=100.0;
 const STEP: f32 = 50.0;
 
-fn profile_face(profile: Profile) -> Phosphor {
+pub(super) fn profile_face(profile: Profile) -> Phosphor {
     match profile {
         Profile::PowerSaver => Phosphor::Leaf(Weight::Regular),
         Profile::Balanced => Phosphor::Scales(Weight::Regular),

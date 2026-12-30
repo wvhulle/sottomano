@@ -56,8 +56,6 @@ use super::{
     temperature_card_tables::{ThermalThrottling, ThrottleScopeRow, temperature_section},
 };
 
-const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regular);
-
 const SUSTAINED_CRITICAL: Duration = Duration::from_secs(30);
 
 pub struct CpuTemperature {
@@ -273,6 +271,10 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ThermometerSimple(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
@@ -287,7 +289,7 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
             None => StatusLook::default(),
         };
         let look = self.state.indicator().recovery.shown_look(look, clock);
-        IconGlyph::from(CPU_TEMPERATURE_GLYPH)
+        self.node_glyph()
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 

@@ -22,6 +22,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -163,6 +164,12 @@ impl PanelNode for CollectionGame {
     }
 }
 
+impl CollectionGame {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        SimpleIcon::Steam.into()
+    }
+}
+
 impl IndicatorNode<HandPickedCollection> for CollectionGame {
     fn state(&self) -> &ChildState {
         &self.state
@@ -178,6 +185,10 @@ impl IndicatorNode<HandPickedCollection> for CollectionGame {
             None => Presence::Unlisted,
         }
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         input: CollectionInput<'node>,

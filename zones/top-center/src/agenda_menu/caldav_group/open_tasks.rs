@@ -289,6 +289,10 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ListChecks(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: CaldavInput<'node>,
@@ -303,7 +307,7 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
             ..StatusLook::default()
         };
         status_glyph(
-            IconGlyph::from(Phosphor::ListChecks(Weight::Regular)),
+            self.node_glyph(),
             self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )

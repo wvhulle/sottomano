@@ -21,7 +21,11 @@ const DARK_RECORDING_TAG_OPENING: &str = "<img class=\"recording-dark\" loading=
 const LIGHT_RECORDING_TAG_OPENING: &str = "<img class=\"recording-light\" loading=\"lazy\" ";
 const LATIN_UNICODES: &str = "U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,\
                               U+2190-21FF,U+2212,U+2215,U+2500-259F";
-const MDBOOK_THEME_LEFTOVERS: [&str; 2] = ["theme/favicon.svg", "theme/index.hbs"];
+const MDBOOK_THEME_LEFTOVERS: [&str; 3] = [
+    "theme/favicon.svg",
+    "theme/index.hbs",
+    "guide/menu-icons.css",
+];
 const SUBSET_FONTS_DIRECTORY: &str = "docs/theme/fonts";
 
 struct SubsetFont {
@@ -63,6 +67,11 @@ pub struct DocumentationSiteSources {
         help = "Checkout holding book.toml, docs/ and README.md."
     )]
     book_sources: PathBuf,
+    #[arg(
+        long,
+        help = "Directory `cargo guide-docs` wrote; its files replace those in docs/guide."
+    )]
+    filled_guide: PathBuf,
     #[arg(
         long,
         help = "Directory of rendered recordings, published under /recordings."
@@ -138,6 +147,19 @@ pub fn build_documentation_site(
             &staging_directory.join(book_source),
         )
     })?;
+    files_below(&site_sources.filled_guide)?
+        .into_iter()
+        .try_for_each(|guide_file| {
+            let relative_path = guide_file
+                .strip_prefix(&site_sources.filled_guide)
+                .expect("files_below yields paths inside the directory it walks");
+            let staged_path = staging_directory.join("docs/guide").join(relative_path);
+            staged_path
+                .parent()
+                .map_or(Ok(()), fs::create_dir_all)
+                .and_then(|()| fs::copy(&guide_file, staged_path))
+                .map(|_byte_count| ())
+        })?;
     run_tool(
         "mdbook-mermaid",
         Command::new("mdbook-mermaid")

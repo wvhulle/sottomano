@@ -7,8 +7,7 @@ use std::{
 
 use bytesize::ByteSize;
 use chrono::Locale;
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::Element;
+use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
@@ -119,15 +118,10 @@ impl IndicatorNode<SteamGame> for InstallSize {
         &mut self.state
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: RunningGameActivity<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, SteamGameIndicatorMessage> {
-        IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::HardDrives(Weight::Regular).into()
     }
+
     fn value<'node>(
         &'node self,
         input: RunningGameActivity<'node>,

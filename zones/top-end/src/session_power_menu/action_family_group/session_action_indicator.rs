@@ -18,7 +18,10 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
@@ -205,6 +208,10 @@ impl IndicatorNode<ActionFamilyGroup> for SessionActionIndicator {
             ActionPermission::Allowed(_) => Presence::Listed,
             ActionPermission::Withheld => Presence::Unlisted,
         }
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        session_action_icon(self.action).into()
     }
 
     fn icon<'node>(

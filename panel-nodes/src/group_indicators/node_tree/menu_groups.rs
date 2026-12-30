@@ -114,6 +114,7 @@ where
         let family = IndicatorGroupFamily::from(&group_path);
         ListedGroup {
             family,
+            glyph: self.node_glyph(),
             title: match IndicatorGroupInstance::from(&group_path) {
                 IndicatorGroupInstance::Sole => family.title().to_owned(),
                 IndicatorGroupInstance::Durable(_) => self.to_string(),

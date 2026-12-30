@@ -5,8 +5,6 @@ use std::{
     ops::Index,
 };
 
-use corredo::theming::text_color;
-use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
@@ -23,7 +21,6 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::network_connectivity::modem_manager_mobile::BearerTraffic;
-use sottomano_toml_config::Config;
 
 use super::mobile_modem::{MobileModemGroup, MobileModemInput, ModemIndicatorMessage};
 
@@ -108,13 +105,7 @@ impl IndicatorNode<MobileModemGroup> for ModemData {
         }
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: MobileModemInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, ModemIndicatorMessage> {
-        IconGlyph::from(Phosphor::ArrowsDownUp(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ArrowsDownUp(Weight::Regular).into()
     }
 }

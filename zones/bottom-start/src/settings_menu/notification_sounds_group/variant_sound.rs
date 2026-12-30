@@ -221,6 +221,15 @@ impl PanelNode for VariantSound {
     }
 }
 
+impl VariantSound {
+    const fn variant_glyph(&self) -> Phosphor {
+        match &self.variant {
+            SoundVariant::Urgency(_) => Phosphor::Bell(Weight::Regular),
+            SoundVariant::Category(_) => Phosphor::Tag(Weight::Regular),
+        }
+    }
+}
+
 impl IndicatorNode<NotificationSoundsGroup> for VariantSound {
     fn state(&self) -> &ChildState {
         &self.state
@@ -230,16 +239,17 @@ impl IndicatorNode<NotificationSoundsGroup> for VariantSound {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        self.variant_glyph().into()
+    }
+
     fn icon<'node>(
         &'node self,
         palette: &'node ToastSoundPalette,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SoundChoice> {
-        let event_glyph = match &self.variant {
-            SoundVariant::Urgency(_) => Phosphor::Bell(Weight::Regular),
-            SoundVariant::Category(_) => Phosphor::Tag(Weight::Regular),
-        };
+        let event_glyph = self.variant_glyph();
         let event_color: fn(&Theme) -> Color = match variant_playback(&self.variant, palette) {
             VariantPlayback::Plays(_) => text_color,
             VariantPlayback::ByUrgency => secondary_text_color,

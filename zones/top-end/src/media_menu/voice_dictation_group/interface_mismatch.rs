@@ -130,6 +130,10 @@ impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
     fn presence(&self, _input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
     }
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::LinkBreak(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
@@ -137,7 +141,7 @@ impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
         status_glyph(
-            IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
+            self.node_glyph(),
             MISMATCH_LOOK,
             config.theme.font.icon_size_px,
         )

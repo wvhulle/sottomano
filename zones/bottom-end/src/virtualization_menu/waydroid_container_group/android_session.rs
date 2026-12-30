@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::combined_section,
@@ -171,6 +174,10 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::DeviceMobile(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node WaydroidReadings,
@@ -184,11 +191,7 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
                 ..StatusLook::default()
             },
         };
-        status_glyph(
-            Phosphor::DeviceMobile(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

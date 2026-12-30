@@ -90,23 +90,27 @@ impl MenuNode for NetworkMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<WifiAdapterGroup>(
+            ListedGroup::discovered::<WifiAdapterGroup>(
                 IndicatorGroupFamily::WifiAdapters,
+                WifiAdapterGroup::discovered_glyph(),
                 &WifiAdapterGroup::listed_indicators(),
             )
             .with_discovered(WifiAdapterGroup::discovered_indicators()),
-            ListedGroup::unfed::<MobileModemGroup>(
+            ListedGroup::discovered::<MobileModemGroup>(
                 IndicatorGroupFamily::MobileModems,
+                MobileModemGroup::discovered_glyph(),
                 &MobileModemGroup::listed_indicators(),
             )
             .with_discovered(MobileModemGroup::discovered_indicators()),
-            ListedGroup::unfed::<EthernetPortGroup>(
+            ListedGroup::discovered::<EthernetPortGroup>(
                 IndicatorGroupFamily::EthernetPorts,
+                EthernetPortGroup::discovered_glyph(),
                 &EthernetPortGroup::listed_indicators(),
             )
             .with_discovered(EthernetPortGroup::discovered_indicators()),
-            ListedGroup::unfed::<BluetoothAdapterGroup>(
+            ListedGroup::discovered::<BluetoothAdapterGroup>(
                 IndicatorGroupFamily::BluetoothAdapters,
+                BluetoothAdapterGroup::discovered_glyph(),
                 &BluetoothAdapterGroup::listed_indicators(),
             )
             .with_discovered(BluetoothAdapterGroup::discovered_indicators()),

@@ -1,0 +1,46 @@
+id: glyph-constant
+valid:
+  - |
+    impl GpuPower {
+        fn node_glyph(&self) -> IconGlyph {
+            Phosphor::Lightning(Weight::Regular).into()
+        }
+    }
+  - |
+    const ICON_SIZE_PX: f32 = 16.0;
+  - |
+    const fn stability_glyph(stability: LinkStability) -> Phosphor {
+        Phosphor::Link(Weight::Regular)
+    }
+  - |
+    impl MicrovmGuestIndicator {
+        pub(crate) fn discovered_glyph() -> IconGlyph {
+            Phosphor::Lightning(Weight::Regular).into()
+        }
+    }
+invalid:
+  - |
+    const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
+  - |
+    pub const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
+  - |
+    impl GpuPower {
+        const GLYPH: Phosphor = Phosphor::Lightning(Weight::Regular);
+    }
+  - |
+    static VENDOR_LOGOS: [SimpleIcon; 2] = [SimpleIcon::AMD, SimpleIcon::Intel];
+  - |
+    pub const SUN_FOLLOW: UnitSwitchFace = UnitSwitchFace {
+        name: Cow::Borrowed("Sun follow"),
+        icon: Phosphor::SunHorizon(Weight::Regular),
+    };
+  - |
+    pub fn server_glyph() -> IconGlyph {
+        Phosphor::House(Weight::Regular).into()
+    }
+  - |
+    impl UsbCable {
+        fn glyph() -> Phosphor {
+            Phosphor::Usb(Weight::Regular)
+        }
+    }

@@ -158,6 +158,10 @@ impl GroupNode for ClamavProtectionGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Shield(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         input: (),
@@ -170,15 +174,14 @@ impl GroupNode for ClamavProtectionGroup {
             icon: match placement {
                 DrawPlacement::PanelItem | DrawPlacement::Handle(_) => badged(
                     config,
-                    IconGlyph::from(Phosphor::Shield(Weight::Regular))
+                    self.node_glyph()
                         .view(config.theme.font.icon_size_px, text_color),
                     UnresolvedDetectionCount::badge(&self.readings.detections),
                     StatusLook::default(),
                 ),
-                DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
-                    IconGlyph::from(Phosphor::Shield(Weight::Regular))
-                        .view(config.theme.font.icon_size_px, text_color)
-                }
+                DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => self
+                    .node_glyph()
+                    .view(config.theme.font.icon_size_px, text_color),
             },
             value: self[ProtectionIndicatorKey::UnresolvedDetections].headline_value(
                 ProtectionIndicatorKey::UnresolvedDetections,

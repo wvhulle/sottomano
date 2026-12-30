@@ -128,7 +128,7 @@ impl PowerGroup {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
         match self.readings.battery.get() {
             Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
-            None => IconGlyph::from(Phosphor::Plug(Weight::Regular)),
+            None => self.node_glyph(),
         }
         .view(config.theme.font.icon_size_px, text_color)
     }
@@ -198,6 +198,10 @@ impl GroupNode for PowerGroup {
 
     fn child_input<'node>(&'node self, _input: HardwareInput<'node>) -> PowerInput<'node> {
         self.power_input()
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Plug(Weight::Regular).into()
     }
 
     fn headline<'node>(

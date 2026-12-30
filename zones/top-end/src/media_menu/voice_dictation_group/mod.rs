@@ -4,7 +4,9 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, group_state_changed,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
+use sottomano_surfaces::{
+    glyph_icons::icon_glyph::IconGlyph, menu_handles::menu_group_keys::MediaGroupKey,
+};
 
 use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 mod dictation_phase;
@@ -37,10 +39,7 @@ use sottomano_surfaces::{
         background_work::{SourceDelivery, logged_failure_task},
         clock::Clock,
     },
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
 };
@@ -212,6 +211,10 @@ impl GroupNode for VoiceDictationGroup {
         &self.readings
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::ChatTeardropText(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: MediaInput<'node>,
@@ -221,7 +224,8 @@ impl GroupNode for VoiceDictationGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: self[VoiceDictationIndicatorKey::DictationPhase].headline_value(
                 VoiceDictationIndicatorKey::DictationPhase,

@@ -18,6 +18,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         MouseGesture,
         hover_card_body::{Caption, SectionBody, SectionContent},
@@ -189,6 +190,10 @@ impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        kind_glyph(self.device.kind)
     }
 
     fn icon<'node>(

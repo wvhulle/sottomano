@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
@@ -34,7 +37,6 @@ use super::{ColorTemperatureGroup, ColorTemperatureIndicatorMessage, ColorTemper
 
 pub const SUN_FOLLOW: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Sun follow"),
-    icon: Phosphor::SunHorizon(Weight::Regular),
     presses: SwitchPresses {
         turning_on: "warm the screen at sunset and cool it at sunrise again",
         turning_off: "stop shifting screen colour with the sun; keep the current temperature",
@@ -131,6 +133,10 @@ impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::SunHorizon(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
@@ -145,7 +151,7 @@ impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
             Some(indicator) => indicator.shown_status_look(),
             None => StatusLook::default(),
         };
-        status_glyph(SUN_FOLLOW.icon.into(), look, config.theme.font.icon_size_px)
+        status_glyph(self.node_glyph(), look, config.theme.font.icon_size_px)
     }
 
     fn value<'node>(

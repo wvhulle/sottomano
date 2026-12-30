@@ -18,7 +18,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
@@ -54,6 +57,10 @@ pub struct ExitNodeChoice {
 }
 
 impl ExitNodeChoice {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::SignOut(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_sections() -> BTreeMap<ExitNodeChoiceSection, SectionNode<ExitNodeChoice>>
     {
         BTreeMap::from([(
@@ -197,6 +204,10 @@ impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
         &mut self.state
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
@@ -204,7 +215,7 @@ impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
         status_glyph(
-            Phosphor::SignOut(Weight::Regular).into(),
+            self.node_glyph(),
             StatusLook::from(SwitchPosition::from(self.option.node_use)),
             config.theme.font.icon_size_px,
         )

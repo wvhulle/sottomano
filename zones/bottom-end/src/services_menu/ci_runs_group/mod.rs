@@ -179,9 +179,14 @@ impl GroupNode for CiRunsGroup {
 
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
-            ListedIndicator::discovered("Each run", CiTaskIndicator::listed_sections())
-                .pressed(&CiTaskIndicator::listed_presses()),
             ListedIndicator::discovered(
+                Phosphor::GitBranch(Weight::Regular).into(),
+                "Each run",
+                CiTaskIndicator::listed_sections(),
+            )
+            .pressed(&CiTaskIndicator::listed_presses()),
+            ListedIndicator::discovered(
+                Phosphor::GitBranch(Weight::Regular).into(),
                 "Each unreadable runner",
                 CiRunnerFailure::listed_sections(),
             ),
@@ -196,6 +201,10 @@ impl GroupNode for CiRunsGroup {
         &self.readings
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::FlowArrow(Weight::Regular).into()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: (),
@@ -205,7 +214,8 @@ impl GroupNode for CiRunsGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
+            icon: self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

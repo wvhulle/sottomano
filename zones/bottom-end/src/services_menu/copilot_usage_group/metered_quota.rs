@@ -17,7 +17,10 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -173,6 +176,10 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
         NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Gauge(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: CopilotUsageInput<'node>,
@@ -180,7 +187,7 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
         clock: Clock,
     ) -> Element<'node, CopilotIndicatorMessage> {
         status_glyph(
-            Phosphor::Gauge(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

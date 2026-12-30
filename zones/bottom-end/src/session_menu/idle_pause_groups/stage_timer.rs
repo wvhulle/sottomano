@@ -18,12 +18,13 @@ use sottomano_panel_nodes::{
             panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
-        slider_control::{ControlMessage, SliderShownIndicator},
+        slider_control::{ControlMessage, SliderActivity, SliderShownIndicator},
     },
     setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
@@ -31,6 +32,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     IdleChainState, IdlePauseGroups,
+    pause_group_elements::stage_slider_glyph,
     stage_sections::{StageSection, stage_sections},
 };
 
@@ -105,6 +107,10 @@ impl IndicatorNode<IdlePauseGroups> for StageTimer {
 
     fn state_mut(&mut self) -> &mut ChildState {
         &mut self.state
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        stage_slider_glyph(self.stage)(0.0, SliderActivity::Inactive).into()
     }
 
     fn icon<'node>(

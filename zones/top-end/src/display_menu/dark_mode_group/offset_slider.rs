@@ -22,7 +22,8 @@ use sottomano_panel_nodes::group_indicators::{
     slider_control::{ControlMessage, SLIDER_READOUT_TITLE, SliderControl, SliderShownIndicator},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, glyph_icons::weather_icons::WeatherIcon,
+    background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     localized_text::localized_durations::signed_duration_text,
     shell_theme::engaged_looks::status_glyph,
 };
@@ -33,8 +34,8 @@ use super::{
     DarkModeGroup, DarkModeIndicatorMessage, DarkModeInput, OFFSET_MINUTES, OFFSET_STEP_MINUTES,
 };
 
-fn new_offset_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
-    SliderControl::new(name, OFFSET_MINUTES, icon)
+fn new_offset_slider(edge: ColorMode) -> SliderControl {
+    SliderControl::new(offset_title(edge), OFFSET_MINUTES, offset_glyph(edge))
         .scroll_step(OFFSET_STEP_MINUTES)
         .slider_step(OFFSET_STEP_MINUTES)
         .readout(|minutes, locale| signed_duration_text(minutes_to_time_delta(minutes), locale))
@@ -55,6 +56,13 @@ const fn offset_title(edge: ColorMode) -> &'static str {
     }
 }
 
+const fn offset_glyph(edge: ColorMode) -> WeatherIcon {
+    match edge {
+        ColorMode::Light => WeatherIcon::Sunrise,
+        ColorMode::Dark => WeatherIcon::Sunset,
+    }
+}
+
 pub struct OffsetSliders {
     pub sunrise: SliderControl,
     pub sunset: SliderControl,
@@ -63,8 +71,8 @@ pub struct OffsetSliders {
 impl Default for OffsetSliders {
     fn default() -> Self {
         Self {
-            sunrise: new_offset_slider(offset_title(ColorMode::Light), WeatherIcon::Sunrise),
-            sunset: new_offset_slider(offset_title(ColorMode::Dark), WeatherIcon::Sunset),
+            sunrise: new_offset_slider(ColorMode::Light),
+            sunset: new_offset_slider(ColorMode::Dark),
         }
     }
 }
@@ -179,6 +187,10 @@ impl IndicatorNode<DarkModeGroup> for OffsetSlider {
 
     fn presence(&self, input: DarkModeInput<'_>, _clock: Clock) -> Presence {
         input.readings.schedule_presence()
+    }
+
+    fn node_glyph(&self) -> IconGlyph {
+        offset_glyph(self.edge).into()
     }
 
     fn icon<'node>(

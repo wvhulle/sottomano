@@ -2,13 +2,15 @@ use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
-    indicator_group_key::IndicatorGroupFamily, menu_handles::menu_group_keys::HardwareGroupKey,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_toml_config::{
     event_sounds::PowerSounds, notification_categories::NotificationCategory,
 };
 
-use super::{battery_charge::BATTERY_CHARGE_GLYPH, charger_connection::ChargerConnection};
+use super::charger_connection::ChargerConnection;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ChargerPlug {
@@ -30,7 +32,7 @@ impl From<ChargerConnection> for ChargerPlug {
 fn charger_notice(summary_text: &'static str) -> ShellNotice {
     ShellNotice::new(
         IndicatorGroupFamily::Power,
-        BATTERY_CHARGE_GLYPH.into(),
+        Phosphor::BatteryFull(Weight::Regular).into(),
         summary_text,
         NotificationCategory::Device,
         GroupMenuMessage::expand_group(HardwareGroupKey::Power.into()),

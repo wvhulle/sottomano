@@ -145,6 +145,15 @@ impl Display for JournalScopeGroup {
     }
 }
 
+impl JournalScopeGroup {
+    const fn scope_glyph(&self) -> Phosphor {
+        match self.unit_scope {
+            SystemdUnitScope::SystemWide => Phosphor::Scroll(Weight::Regular),
+            SystemdUnitScope::UserSession => Phosphor::UserList(Weight::Regular),
+        }
+    }
+}
+
 impl GroupNode for JournalScopeGroup {
     type Parent = ServicesMenu;
 
@@ -153,6 +162,10 @@ impl GroupNode for JournalScopeGroup {
     }
 
     fn child_input(&self, (): ()) {}
+
+    fn node_glyph(&self) -> IconGlyph {
+        self.scope_glyph().into()
+    }
 
     fn headline<'node>(
         &'node self,
@@ -163,11 +176,8 @@ impl GroupNode for JournalScopeGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: IconGlyph::from(match self.unit_scope {
-                SystemdUnitScope::SystemWide => Phosphor::Scroll(Weight::Regular),
-                SystemdUnitScope::UserSession => Phosphor::UserList(Weight::Regular),
-            })
-            .view(config.theme.font.icon_size_px, text_color),
+            icon: IconGlyph::from(self.scope_glyph())
+                .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),
         }

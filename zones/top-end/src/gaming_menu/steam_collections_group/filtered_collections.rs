@@ -4,6 +4,7 @@ use std::{
     ops::Index,
 };
 
+use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -13,7 +14,8 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::SteamCollectionKey,
     localized_text::localized_quantities::Quantity, menu_handles::menu_group_keys::GamingGroupKey,
     shell_theme::themed_text::panel_text,
@@ -22,7 +24,7 @@ use sottomano_system_commands::steam_client_pages::SteamCollectionPage;
 use sottomano_system_readings::steam_client_files::steam_collections::CollectionMembership;
 use sottomano_toml_config::Config;
 
-use super::filtered_collection::{FilteredCollection, OpenCollection, funnel_view};
+use super::filtered_collection::{FilteredCollection, OpenCollection};
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
 
 #[derive(Default)]
@@ -81,6 +83,7 @@ impl GroupNode for FilteredCollections {
     fn discovered_indicators() -> Vec<ListedIndicator> {
         vec![
             ListedIndicator::discovered(
+                FilteredCollection::discovered_glyph(),
                 "Each filtered collection",
                 FilteredCollection::listed_sections(),
             )
@@ -102,6 +105,10 @@ impl GroupNode for FilteredCollections {
 
     fn child_input<'node>(&'node self, _input: GamingInput<'node>) {}
 
+    fn node_glyph(&self) -> IconGlyph {
+        FilteredCollection::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         _input: GamingInput<'node>,
@@ -115,7 +122,9 @@ impl GroupNode for FilteredCollections {
         );
         GroupHeadline {
             title: self.to_string(),
-            icon: funnel_view(config),
+            icon: self
+                .node_glyph()
+                .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Shown(panel_text(&config.theme.font, summary).into()),
             gestures: NodeGestures::default(),
         }

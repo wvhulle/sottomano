@@ -13,6 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{hover_card_body::Section, latest_source_value::LatestSourceValue},
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
@@ -25,8 +26,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, panel_menus::agenda_menu::rain_alerts::DEFAULT_RAIN_ALERTS};
 
 use super::{
-    RAIN_FALLBACK_GLYPH, RAIN_INDICATOR_NAME, RainForecast, RainSources,
-    precipitation_model_section, rain_section,
+    RAIN_INDICATOR_NAME, RainForecast, RainSources, precipitation_model_section, rain_section,
 };
 use crate::agenda_menu::weather_group::{
     WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
@@ -237,6 +237,10 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
         presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        WeatherIcon::Raindrop.into()
+    }
+
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
@@ -253,7 +257,7 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
                 config.theme.font.icon_size_px,
             ),
             None => status_glyph(
-                RAIN_FALLBACK_GLYPH,
+                self.node_glyph(),
                 StatusLook::default(),
                 config.theme.font.icon_size_px,
             ),

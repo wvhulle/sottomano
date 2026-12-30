@@ -133,18 +133,21 @@ impl MenuNode for GamingMenu {
 
     fn discovered_groups() -> Vec<ListedGroup> {
         vec![
-            ListedGroup::unfed::<ControllerGroup>(
+            ListedGroup::discovered::<ControllerGroup>(
                 IndicatorGroupFamily::Gamepad,
+                ControllerGroup::discovered_glyph(),
                 &ControllerGroup::listed_indicators(Xbox),
             )
             .with_discovered(ControllerGroup::discovered_indicators()),
-            ListedGroup::unfed::<SteamGame>(
+            ListedGroup::discovered::<SteamGame>(
                 IndicatorGroupFamily::SteamGame,
+                SteamGame::discovered_glyph(),
                 &SteamGame::listed_indicators(STEAM_CLIENT_APP),
             )
             .with_discovered(SteamGame::discovered_indicators()),
-            ListedGroup::unfed::<HandPickedCollection>(
+            ListedGroup::discovered::<HandPickedCollection>(
                 IndicatorGroupFamily::SteamCollection,
+                HandPickedCollection::discovered_glyph(),
                 &BTreeMap::new(),
             )
             .with_discovered(HandPickedCollection::discovered_indicators()),

@@ -15,7 +15,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
@@ -216,6 +219,10 @@ impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
         input.readings.presence()
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Database(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
@@ -223,7 +230,7 @@ impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
         clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
-            Phosphor::Database(Weight::Regular).into(),
+            self.node_glyph(),
             self.state
                 .indicator()
                 .recovery

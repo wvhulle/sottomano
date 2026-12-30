@@ -109,13 +109,17 @@ impl IndicatorNode<ComputeGroup> for CpuIdentity {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::IdentificationCard(Weight::Regular).into()
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
-        let unbranded_glyph = IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular));
+        let unbranded_glyph = self.node_glyph();
         input
             .hardware
             .get()

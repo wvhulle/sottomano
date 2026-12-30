@@ -5,8 +5,8 @@ use std::{
     ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, theming::text_color};
-use iced::{Element, alignment::Horizontal, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::{alignment::Horizontal, widget::Space};
 use situo_location_proxy::{
     DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource, SourceLookup,
     SourceLookupOutcome,
@@ -242,14 +242,8 @@ impl IndicatorNode<LocationGroup> for EstimateAccuracy {
             })
     }
 
-    fn icon<'node>(
-        &'node self,
-        _input: &'node LatestSourceValue<LocationUpdateSource>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, Infallible> {
-        IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
+    fn node_glyph(&self) -> IconGlyph {
+        Phosphor::Crosshair(Weight::Regular).into()
     }
 
     fn value<'node>(

@@ -144,6 +144,10 @@ impl Display for EthernetPortGroup {
 }
 
 impl EthernetPortGroup {
+    pub(crate) fn discovered_glyph() -> IconGlyph {
+        Phosphor::ShareNetwork(Weight::Regular).into()
+    }
+
     pub(crate) fn listed_indicators()
     -> BTreeMap<EthernetPortIndicatorKey, Box<dyn IndicatorNode<EthernetPortGroup>>> {
         let indicators: [(
@@ -249,6 +253,10 @@ impl GroupNode for EthernetPortGroup {
         }
     }
 
+    fn node_glyph(&self) -> IconGlyph {
+        Self::discovered_glyph()
+    }
+
     fn headline<'node>(
         &'node self,
         input: NetworkInput<'node>,
@@ -266,7 +274,8 @@ impl GroupNode for EthernetPortGroup {
             ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::ShareNetwork(Weight::Regular))
+            | DrawPlacement::Handle(_) => self
+                .node_glyph()
                 .view(config.theme.font.icon_size_px, text_color),
         };
         GroupHeadline {
