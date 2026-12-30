@@ -5,7 +5,7 @@ use crate::{guide_tables::menu_page_stem, icon_files::site_icon_path};
 
 fn sidebar_icon_rule(menu: &ListedMenu) -> String {
     format!(
-        ".chapter a[href$=\"guide/{}.html\"]::before {{\n    content: \"\";\n    mask-image: \
+        ".chapter a[href$=\"guide/{}.html\"]::after {{\n    content: \"\";\n    mask-image: \
          url(\"{}\");\n}}\n",
         menu_page_stem(menu),
         site_icon_path(MenuLabel::from(menu.path).glyph.into())

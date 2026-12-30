@@ -281,16 +281,23 @@ body {
 }
 
 .content .shell-icon,
-.chapter a::before {
+.chapter a::after {
     display: inline-block;
     width: 1.15em;
     height: 1.15em;
-    margin-inline-end: 0.35em;
     vertical-align: -0.2em;
     background: currentColor;
     mask-position: center;
     mask-repeat: no-repeat;
     mask-size: contain;
+}
+
+.content .shell-icon {
+    margin-inline-end: 0.35em;
+}
+
+.chapter a::after {
+    margin-inline-start: 0.35em;
 }
 
 .content img[src*="recordings/"] {
