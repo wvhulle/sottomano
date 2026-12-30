@@ -4,6 +4,7 @@ use std::{
 };
 
 use sottomano_app_integration::shell_integration::shell_reports::ShellIntegrationEvent;
+use sottomano_bus_contract::browser_page_reports::BrowserWindowId;
 pub use sottomano_bus_contract::{
     notification_ids::{CloseReason, NotANotificationId, NotificationId},
     window_notifications::FocusedWindowPolicy,
@@ -104,6 +105,7 @@ pub enum SenderWindowHint {
         app_id: String,
         title_part: String,
     },
+    BrowserWindow(BrowserWindowId),
     #[default]
     Unhinted,
 }

@@ -2,6 +2,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_bus_contract::{
+    browser_page_reports::BrowserWindowId,
     bus_contract::ControlCallRefusal,
     window_notifications::{FocusedWindowPolicy, NotificationActionChoice, toast_hint_names},
 };
@@ -17,8 +18,8 @@ use crate::{
         },
         notification_data::{
             ExpireTimeout, IssuedNotificationIds, NotifAction, NotificationBody, NotificationData,
-            NotificationId, NotificationProgress, NotifyingAppName, ReplyPrompt, SenderBusBinding,
-            SenderWindowHint, ServerEvent, action_key_tone,
+            NotificationId, NotificationProgress, NotificationReplacement, NotifyingAppName,
+            ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent, action_key_tone,
         },
         spec_hints::{
             IconReference, SoundRequest, SpecAppIcon, hint_str, notification_category,
@@ -60,9 +61,13 @@ struct ToastDetails {
     sound_request: SoundRequest,
     category: NotificationCategory,
     expire_timeout: ExpireTimeout,
+    replacement: NotificationReplacement,
 }
 
 fn hinted_window(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
+    if let Some(window_number) = prop::<i32>(hints, toast_hint_names::BROWSER_WINDOW) {
+        return SenderWindowHint::BrowserWindow(BrowserWindowId::from(window_number));
+    }
     let Some(app_id) = hint_str(hints, toast_hint_names::WINDOW_APP_ID) else {
         return SenderWindowHint::Unhinted;
     };
@@ -125,6 +130,10 @@ fn hinted_toast_details(
         sound_request: sound_request(hints),
         category: notification_category(hints),
         expire_timeout: hinted_expire_timeout(hints),
+        replacement: prop::<u32>(hints, toast_hint_names::REPLACES_TOAST).map_or(
+            NotificationReplacement::Fresh,
+            NotificationReplacement::from,
+        ),
     }
 }
 
@@ -144,7 +153,7 @@ impl WindowNotifications {
     ) -> Result<NotificationId, ControlCallRefusal> {
         let sender = sender_process(&self.bus_proxy, &self.connection, header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
-        let id = self.issued_ids.issue();
+        let id = self.issued_ids.replaced_or_fresh(details.replacement);
         let icon_name = theme_icon_name(&notification.program).unwrap_or(&notification.program);
         let data = NotificationData {
             app_name: NotifyingAppName::Named(notification.program.clone()),

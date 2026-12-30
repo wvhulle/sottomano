@@ -23,6 +23,7 @@ use zbus::{
 };
 
 use self::kde_job_view_objects::open_view;
+use super::unity_launcher_badges::LauncherProgress;
 use crate::system_protocol_clients::dbus_desktop_buses::{SessionBus, serve_object};
 
 const PATH: &str = "/JobViewServer";
@@ -35,8 +36,12 @@ pub struct JobProgress {
 
 impl JobProgress {
     #[must_use]
-    pub fn get(&self, app_id: &str) -> Option<u8> {
-        self.by_app.get(app_id).copied()
+    pub fn app_progress(&self, app_id: &str) -> LauncherProgress {
+        self.by_app
+            .get(app_id)
+            .map_or(LauncherProgress::Hidden, |percent| {
+                LauncherProgress::Shown(f32::from(*percent) / 100.0)
+            })
     }
 }
 

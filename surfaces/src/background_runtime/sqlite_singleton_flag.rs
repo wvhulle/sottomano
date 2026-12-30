@@ -17,6 +17,7 @@ pub enum SingletonFlag {
     FrequentAppsHideOpen,
     CategoryAppsSortedByUsage,
     WindowTitlesCapped,
+    WindowDownloadLinesShown,
     SwitchHeatBorders,
     StandbyOnExternalPower,
     EmptyMenuGroupsShown,
@@ -36,6 +37,7 @@ impl SingletonFlag {
             Self::FrequentAppsHideOpen => "frequent_apps_hide_open",
             Self::CategoryAppsSortedByUsage => "category_apps_by_usage",
             Self::WindowTitlesCapped => "window_titles_capped",
+            Self::WindowDownloadLinesShown => "window_download_lines_shown",
             Self::SwitchHeatBorders => "switch_heat_shown",
             Self::StandbyOnExternalPower => "standby_on_external_power",
             Self::EmptyMenuGroupsShown => "empty_menu_groups_shown",
@@ -74,6 +76,9 @@ impl SingletonFlag {
                 .first(connection),
             Self::WindowTitlesCapped => shell_settings::table
                 .select(shell_settings::window_titles_capped)
+                .first(connection),
+            Self::WindowDownloadLinesShown => shell_settings::table
+                .select(shell_settings::window_download_lines_shown)
                 .first(connection),
             Self::SwitchHeatBorders => appearance_settings::table
                 .select(appearance_settings::switch_heat_shown)
@@ -121,6 +126,9 @@ impl SingletonFlag {
                 .execute(connection),
             Self::WindowTitlesCapped => diesel::update(shell_settings::table)
                 .set(shell_settings::window_titles_capped.eq(stored_value))
+                .execute(connection),
+            Self::WindowDownloadLinesShown => diesel::update(shell_settings::table)
+                .set(shell_settings::window_download_lines_shown.eq(stored_value))
                 .execute(connection),
             Self::SwitchHeatBorders => diesel::update(appearance_settings::table)
                 .set(appearance_settings::switch_heat_shown.eq(stored_value))

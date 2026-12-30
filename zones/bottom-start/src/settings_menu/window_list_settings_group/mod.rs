@@ -55,7 +55,7 @@ impl Default for WindowListSettingsGroup {
             let indicators: [(
                 WindowListIndicatorKey,
                 Box<dyn IndicatorNode<WindowListSettingsGroup>>,
-            ); 2] = [
+            ); 3] = [
                 (
                     WindowListIndicatorKey::RowLayout,
                     Box::new(SettingSwitch::<WindowListSettingsGroup>::new(
@@ -79,6 +79,18 @@ impl Default for WindowListSettingsGroup {
                             turning_off: "show every window title in full",
                         },
                         |input| SwitchReading::from(SwitchPosition::from(input.title_length)),
+                    )),
+                ),
+                (
+                    WindowListIndicatorKey::DownloadLine,
+                    Box::new(SettingSwitch::<WindowListSettingsGroup>::new(
+                        WindowListIndicatorKey::DownloadLine.title(),
+                        |_position| Phosphor::DownloadSimple(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "draw the progress of a Firefox download under its window",
+                            turning_off: "leave download progress to the toast on the window",
+                        },
+                        |input| SwitchReading::from(SwitchPosition::from(input.download_line)),
                     )),
                 ),
             ];
@@ -175,6 +187,9 @@ impl GroupNode for WindowListSettingsGroup {
                         }
                         WindowListIndicatorKey::TitleLength => {
                             WindowPreferenceMessage::ToggleTitleLength
+                        }
+                        WindowListIndicatorKey::DownloadLine => {
+                            WindowPreferenceMessage::ToggleDownloadLine
                         }
                     }))
                 }

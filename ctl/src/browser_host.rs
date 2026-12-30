@@ -1,23 +1,28 @@
-use std::{collections::HashMap, pin::pin};
+use std::pin::pin;
 
 use futures::{StreamExt, future, stream};
 use rustix::process::getppid;
 use sottomano_bus_contract::{
     browser_page_reports::{
-        BrowserPageReports1Proxy, ExtensionFrame, HostFrame, HostFrameRequested,
+        BrowserPageReports1Proxy, DownloadStage, ExtensionFrame, HostFrame, HostFrameRequested,
         TabCommandRequested,
     },
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, BUS_NAME, ControlCallRefusal},
     notification_ids::NotificationId,
-    notification_outcome_signals::{ActionInvoked, NotificationOutcomesProxy},
-    window_notifications::{SenderBinding, WindowNotifications1Proxy},
+    notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationOutcomesProxy},
+    window_notifications::{
+        NotifyRequest, SenderBinding, ToastReplacement, WindowNotifications1Proxy,
+    },
 };
 use sottomano_system_ids::ProcessId;
 use tokio::io::{AsyncWrite, stdin, stdout};
 use zbus::{Connection, fdo::PropertiesProxy, proxy::CacheProperties};
 
 use crate::{
-    download_toasts::{ToastedDownload, download_toast, follow_toast_action},
+    download_toasts::{
+        BROWSER_PROGRAM, ToastDismissal, ToastedDownload, ToastedDownloads, ToastedStage,
+        download_toast, download_toast_tag, follow_closed_toast, follow_toast_action,
+    },
     native_messaging_frames::{
         BrowserHostFailure, ExtensionInput, read_extension_input, write_host_frame,
     },
@@ -31,40 +36,88 @@ enum HostEvent {
     TabCommand(TabCommandRequested),
     RequestedFrame(HostFrameRequested),
     NewTabPlacementStale,
+    ShellArrived,
     ToastAction(ActionInvoked),
+    ToastClosed(NotificationClosed),
+}
+
+async fn show_download_toast(
+    toast: NotifyRequest,
+    notifications: &WindowNotifications1Proxy<'_>,
+) -> Result<NotificationId, ControlCallRefusal> {
+    let notification = &toast.notification;
+    notifications
+        .notify(
+            &notification.program,
+            &notification.summary,
+            &notification.body,
+            &notification.actions,
+            toast.bus_hints(SenderBinding::Independent),
+        )
+        .await
 }
 
 async fn deliver_extension_frame(
     frame: ExtensionFrame,
     page_reports: &BrowserPageReports1Proxy<'_>,
     notifications: &WindowNotifications1Proxy<'_>,
-    toasted_downloads: &mut HashMap<NotificationId, ToastedDownload>,
+    toasted_downloads: &mut ToastedDownloads,
 ) -> Result<(), ControlCallRefusal> {
-    match frame {
+    let (download_id, file_name, file, origin, stage) = match frame {
         ExtensionFrame::OpenPages { pages } => {
-            page_reports.report_open_tabs(&pages.to_string()).await
+            return page_reports.report_open_tabs(&pages.to_string()).await;
         }
         ExtensionFrame::Download {
             download_id,
             file_name,
             file,
+            origin,
             stage,
-        } => {
-            let toast = download_toast(download_id, &file_name, &file, &stage);
-            let notification = &toast.notification;
-            let toast_id = notifications
-                .notify(
-                    &notification.program,
-                    &notification.summary,
-                    &notification.body,
-                    &notification.actions,
-                    toast.bus_hints(SenderBinding::Independent),
-                )
-                .await?;
-            toasted_downloads.insert(toast_id, ToastedDownload { download_id, file });
-            Ok(())
+        } => (download_id, file_name, file, origin, stage),
+    };
+    let toasted_stage = match stage {
+        DownloadStage::Started => return Ok(()),
+        DownloadStage::Cancelled => {
+            toasted_downloads.remove(&download_id);
+            return notifications
+                .close_tagged(BROWSER_PROGRAM, &download_toast_tag(download_id))
+                .await;
         }
-    }
+        DownloadStage::Running { received, total } => {
+            if toasted_downloads
+                .get(&download_id)
+                .is_some_and(|shown| shown.dismissal == ToastDismissal::DismissedByUser)
+            {
+                return Ok(());
+            }
+            ToastedStage::Running { received, total }
+        }
+        DownloadStage::Finished => ToastedStage::Finished,
+        DownloadStage::Failed { failure_reason } => ToastedStage::Failed { failure_reason },
+    };
+    let replacement = toasted_downloads
+        .get(&download_id)
+        .map_or(ToastReplacement::Fresh, |shown| {
+            ToastReplacement::Replacing(shown.toast_id)
+        });
+    let toast = download_toast(
+        download_id,
+        &file_name,
+        &file,
+        origin,
+        &toasted_stage,
+        replacement,
+    );
+    let toast_id = show_download_toast(toast, notifications).await?;
+    toasted_downloads.insert(
+        download_id,
+        ToastedDownload {
+            toast_id,
+            file,
+            dismissal: ToastDismissal::Undismissed,
+        },
+    );
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,12 +126,25 @@ enum HostProgress {
     ExtensionClosed,
 }
 
+async fn send_new_tab_placement(
+    page_reports: &BrowserPageReports1Proxy<'_>,
+    output: &mut (impl AsyncWrite + Unpin),
+) -> Result<(), BrowserHostFailure> {
+    match page_reports.new_tab_placement().await {
+        Ok(placement) => write_host_frame(output, &HostFrame::NewTabPlacement { placement }).await,
+        Err(read_failure) => {
+            eprintln!("sottomano-browser-host: new tab placement: {read_failure}");
+            Ok(())
+        }
+    }
+}
+
 async fn follow_host_event(
     host_event: HostEvent,
     browser_pid: ProcessId,
     page_reports: &BrowserPageReports1Proxy<'_>,
     notifications: &WindowNotifications1Proxy<'_>,
-    toasted_downloads: &mut HashMap<NotificationId, ToastedDownload>,
+    toasted_downloads: &mut ToastedDownloads,
     output: &mut (impl AsyncWrite + Unpin),
 ) -> Result<HostProgress, BrowserHostFailure> {
     match host_event {
@@ -116,16 +182,16 @@ async fn follow_host_event(
                 }
             }
         }
-        HostEvent::NewTabPlacementStale => match page_reports.new_tab_placement().await {
-            Ok(placement) => {
-                write_host_frame(output, &HostFrame::NewTabPlacement { placement }).await?;
-            }
-            Err(read_failure) => {
-                eprintln!("sottomano-browser-host: new tab placement: {read_failure}");
-            }
-        },
+        HostEvent::NewTabPlacementStale => send_new_tab_placement(page_reports, output).await?,
+        HostEvent::ShellArrived => {
+            toasted_downloads.clear();
+            send_new_tab_placement(page_reports, output).await?;
+        }
         HostEvent::ToastAction(invoked_action) => {
             follow_toast_action(invoked_action, toasted_downloads, output).await?;
+        }
+        HostEvent::ToastClosed(closed_toast) => {
+            follow_closed_toast(&closed_toast, toasted_downloads)?;
         }
     }
     Ok(HostProgress::Listening)
@@ -175,16 +241,21 @@ async fn main() -> Result<(), BrowserHostFailure> {
         .inner()
         .receive_owner_changed()
         .await?
-        .filter_map(|shell_owner| {
-            future::ready(shell_owner.map(|_| HostEvent::NewTabPlacementStale))
-        });
+        .filter_map(|shell_owner| future::ready(shell_owner.map(|_| HostEvent::ShellArrived)));
     let toast_actions = notification_outcomes
         .receive_action_invoked()
         .await?
         .map(HostEvent::ToastAction);
+    let closed_toasts = notification_outcomes
+        .receive_notification_closed()
+        .await?
+        .map(HostEvent::ToastClosed);
     let mut host_events = pin!(
         stream::once(future::ready(HostEvent::NewTabPlacementStale)).chain(stream::select(
-            stream::select(extension_inputs, toast_actions),
+            stream::select(
+                extension_inputs,
+                stream::select(toast_actions, closed_toasts)
+            ),
             stream::select(
                 stream::select(tab_commands, requested_frames),
                 stream::select(placement_changes, shell_arrivals),
@@ -193,7 +264,7 @@ async fn main() -> Result<(), BrowserHostFailure> {
     );
 
     let mut output = stdout();
-    let mut toasted_downloads = HashMap::new();
+    let mut toasted_downloads = ToastedDownloads::new();
     while let Some(host_event) = host_events.next().await {
         let progress = follow_host_event(
             host_event,

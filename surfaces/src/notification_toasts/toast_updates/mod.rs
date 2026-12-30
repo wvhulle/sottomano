@@ -193,6 +193,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 .filter(|shown| shown.id != id)
                 .filter(|shown| shown.place.window == ToastWindow::Anchored(window))
                 .filter(|shown| shown.data.app_name == data.app_name)
+                .filter(|shown| shown.data.stack_tag.yields_window_to(&data.stack_tag))
                 .map(|shown| shown.id.clone())
                 .collect();
             tasks.push(self.close_all(superseded, CloseReason::Undefined, config));

@@ -89,6 +89,9 @@ impl ToastWindow {
                     title_part: title_part.clone(),
                 })
             }
+            SenderWindowHint::BrowserWindow(browser_window) => {
+                placement.browser_window(&data.sender_ancestry, *browser_window)
+            }
             SenderWindowHint::Unhinted => {
                 window_of_sender_ancestry(&data.sender_ancestry, placement, window_processes)
                     .or_else(|| match &data.desktop_entry {
@@ -142,6 +145,9 @@ pub fn delegated_sender_window(
                 app_id: app_id.clone(),
                 title_part: title_part.clone(),
             });
+        }
+        SenderWindowHint::BrowserWindow(browser_window) => {
+            return placement.browser_window(&data.sender_ancestry, *browser_window);
         }
         SenderWindowHint::Unhinted => {}
     }

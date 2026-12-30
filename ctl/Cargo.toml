@@ -19,6 +19,7 @@ name = "sottomano-browser-host"
 path = "src/browser_host.rs"
 
 [dependencies]
+bytesize = { workspace = true }
 sottomano-bus-contract = { path = "../bus-contract" }
 sottomano-system-ids = { path = "../system-ids" }
 clap.workspace = true

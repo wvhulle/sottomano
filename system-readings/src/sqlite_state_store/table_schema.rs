@@ -142,6 +142,7 @@ diesel::table! {
         quiet_end_minute -> Integer,
         quiet_screen_off_rule -> Text,
         quiet_screen_off_seconds -> Integer,
+        window_download_lines_shown -> Integer,
     }
 }
 

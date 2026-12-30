@@ -1,7 +1,10 @@
 use std::iter::once;
 
 use sottomano_app_integration::{
-    browser::firefox::{firefox_tabs::TabSound, tab_details::DeviceCaptures},
+    browser::firefox::{
+        firefox_tabs::{FirefoxTab, TabSound},
+        tab_details::{CaptureActivity, DeviceCaptures, PageDownloads},
+    },
     window_caption::WindowCaption,
 };
 use sottomano_bus_contract::browser_page_reports::TabCommand;
@@ -13,13 +16,17 @@ use sottomano_system_readings::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::{WindowAudio, WindowSpectrum},
+    media_playback_audio::pipewire_audio::{
+        CapturedMedium, ProcessId, WindowAudio, WindowCapture, WindowSpectra,
+    },
+    v4l2_camera_holders,
 };
 
 use super::{AudioToggleTarget, TabCommandTarget, WindowListInteraction};
 use crate::{
     desktop_panels::panel_slot_drag::SlotClick,
     hover_cards::{Gesture, MouseGesture, PressAction},
+    window_list::{WindowDownloadLine, window_sounds::WindowSounds},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,20 +36,100 @@ pub(super) enum WindowSound {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) enum WaveformSpectrum {
-    Captured(WindowSpectrum),
+pub(super) enum ProcessSpectra {
+    Captured(WindowSpectra),
     Uncaptured,
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Extras {
     pub(super) audio: WindowSound,
-    pub(super) spectrum: WaveformSpectrum,
-    pub(super) recording_spectrum: WaveformSpectrum,
+    pub(super) spectra: ProcessSpectra,
     pub(super) captures: DeviceCaptures,
     pub(super) progress: LauncherProgress,
     pub(super) count: LauncherCount,
     pub(super) launcher_urgency: Urgency,
+}
+
+impl Default for Extras {
+    fn default() -> Self {
+        Extras {
+            audio: WindowSound::Untracked,
+            spectra: ProcessSpectra::Uncaptured,
+            captures: DeviceCaptures::default(),
+            progress: LauncherProgress::Hidden,
+            count: LauncherCount::Hidden,
+            launcher_urgency: Urgency::NotUrgent,
+        }
+    }
+}
+
+impl Extras {
+    pub(super) fn reported_by_tab(
+        self,
+        firefox_tab: &FirefoxTab,
+        download_line: WindowDownloadLine,
+    ) -> Self {
+        Extras {
+            audio: WindowSound::Tracked(match firefox_tab.sound {
+                TabSound::Silent => WindowAudio::Silent,
+                TabSound::Audible => WindowAudio::Audible,
+                TabSound::Muted => WindowAudio::Muted,
+            }),
+            captures: firefox_tab.captures,
+            progress: match download_line {
+                WindowDownloadLine::Shown => match firefox_tab.downloads {
+                    PageDownloads::Sized(sized_downloads) => LauncherProgress::Shown(
+                        f32::from(sized_downloads.received_per_mille()) / 1000.0,
+                    ),
+                    PageDownloads::Idle | PageDownloads::Unsized { .. } => LauncherProgress::Hidden,
+                },
+                WindowDownloadLine::Hidden => LauncherProgress::Hidden,
+            },
+            ..self
+        }
+    }
+}
+
+pub(super) fn process_extras(process: ProcessId, sounds: WindowSounds<'_>) -> Extras {
+    let Some(graph) = sounds.graph.get() else {
+        return Extras::default();
+    };
+    let window_capture = match sounds.camera_holders.get() {
+        Some(camera_holders) => {
+            v4l2_camera_holders::process_captures(graph, camera_holders, process)
+        }
+        None => graph.process_captures(process),
+    };
+    Extras {
+        audio: graph
+            .process_audio(process)
+            .map_or(WindowSound::Untracked, WindowSound::Tracked),
+        spectra: graph
+            .process_spectra(process)
+            .map_or(ProcessSpectra::Uncaptured, ProcessSpectra::Captured),
+        captures: device_captures(&window_capture),
+        ..Extras::default()
+    }
+}
+
+fn device_captures(window_capture: &WindowCapture) -> DeviceCaptures {
+    let activity = |captured_medium| {
+        if window_capture
+            .captures
+            .iter()
+            .any(|app_capture| app_capture.medium == captured_medium)
+        {
+            CaptureActivity::Capturing
+        } else {
+            CaptureActivity::Idle
+        }
+    };
+    DeviceCaptures {
+        camera: activity(CapturedMedium::Camera),
+        microphone: activity(CapturedMedium::Microphone),
+        screen: activity(CapturedMedium::Screen),
+    }
 }
 
 pub(super) fn entry_tile_press(window_entry: &workspace_window_snapshot::WinEntry) -> TilePress {

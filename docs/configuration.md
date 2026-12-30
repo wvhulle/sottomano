@@ -461,11 +461,14 @@ favicon, sound, camera, microphone and screen use, container, private state and
 downloads to the bar through the native host `sottomano-browser-host` from the
 `sottomanoctl` package. With it the window list groups Firefox windows by site
 and shows their favicons, a middle click mutes only that window's tab, a window
-that captures shows the device, a window that downloads shows the progress, the
-hover card links the page and names the container, focus time counts each
-site among the projects (private windows excepted), and downloads show as
-toasts that can cancel a running download and open a finished one or its
-folder. Links pressed in the bar open in the last focused Firefox. Firefox windows without a report stay in the plain Firefox group.
+that captures shows the device, the hover card links the page and names the
+container, and focus time counts each site among the projects (private windows
+excepted). A toast on the window that downloads shows the progress of each file
+and can cancel it. The same toast then tells that the download finished or
+failed, and can open the finished file, show it in its folder or retry the
+download. "Show downloads in the
+window list" in the settings menu also draws the progress under the window in
+the window list; it is off at first. Links pressed in the bar open in the last focused Firefox. Firefox windows without a report stay in the plain Firefox group.
 
 The home-manager option `services.sottomano.firefoxIntegration.enable`
 installs the native host and the extension. Elsewhere, copy

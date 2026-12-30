@@ -10,6 +10,11 @@ use self::{
 };
 
 #[must_use]
+pub fn is_firefox(app_id: &str) -> bool {
+    RELEASE_APP_IDS.contains(&app_id) || DEVELOPER_EDITION_APP_IDS.contains(&app_id)
+}
+
+#[must_use]
 pub fn firefox_title_brands(app_id: &str) -> Option<&'static [&'static str]> {
     if RELEASE_APP_IDS.contains(&app_id) {
         return Some(&RELEASE_TITLE_BRANDS);

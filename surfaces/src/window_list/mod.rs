@@ -87,6 +87,23 @@ impl WindowTitleLength {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WindowDownloadLine {
+    #[default]
+    Hidden,
+    Shown,
+}
+
+impl WindowDownloadLine {
+    #[must_use]
+    pub const fn toggled(self) -> Self {
+        match self {
+            WindowDownloadLine::Hidden => WindowDownloadLine::Shown,
+            WindowDownloadLine::Shown => WindowDownloadLine::Hidden,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowInspection {
     Inspecting(WindowId),
@@ -222,4 +239,10 @@ impl SingletonFlagState for WindowTitleLength {
     const STORED_FLAG: SingletonFlag = SingletonFlag::WindowTitlesCapped;
     const STORED_AS_SET: Self = WindowTitleLength::Capped;
     const STORED_AS_CLEARED: Self = WindowTitleLength::Full;
+}
+
+impl SingletonFlagState for WindowDownloadLine {
+    const STORED_FLAG: SingletonFlag = SingletonFlag::WindowDownloadLinesShown;
+    const STORED_AS_SET: Self = WindowDownloadLine::Shown;
+    const STORED_AS_CLEARED: Self = WindowDownloadLine::Hidden;
 }

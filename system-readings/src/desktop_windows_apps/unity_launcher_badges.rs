@@ -34,7 +34,7 @@ pub enum LauncherCount {
     Shown(i64),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LauncherEntry {
     pub progress: LauncherProgress,
     pub count: LauncherCount,
@@ -79,7 +79,17 @@ enum SignalSender {
 
 #[derive(Debug, Clone, Default)]
 pub struct LauncherEntries {
-    pub by_app: HashMap<String, LauncherEntry>,
+    by_app: HashMap<String, LauncherEntry>,
+}
+
+impl LauncherEntries {
+    #[must_use]
+    pub fn app_entry(&self, app_id: &str) -> LauncherEntry {
+        self.by_app
+            .get(app_id)
+            .copied()
+            .unwrap_or(LauncherEntry::CLEARED)
+    }
 }
 
 #[allow(clippy::cast_precision_loss)]
@@ -128,7 +138,7 @@ impl Registry {
         let changed = if entry == LauncherEntry::CLEARED {
             self.entries.by_app.remove(&key).is_some()
         } else {
-            self.entries.by_app.insert(key, entry.clone()) != Some(entry)
+            self.entries.by_app.insert(key, entry) != Some(entry)
         };
         if changed {
             StateChange::Changed

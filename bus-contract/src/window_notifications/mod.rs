@@ -4,7 +4,10 @@ use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
 use zbus::{Type, Variant};
 
-use crate::{bus_contract::ControlCallRefusal, notification_ids::NotificationId};
+use crate::{
+    browser_page_reports::BrowserWindowId, bus_contract::ControlCallRefusal,
+    notification_ids::NotificationId,
+};
 
 pub mod toast_hint_names {
     pub const STACK_TAG: &str = "x-dunst-stack-tag";
@@ -20,6 +23,8 @@ pub mod toast_hint_names {
     pub const URGENCY: &str = "urgency";
     pub const FOCUSED_WINDOW: &str = "x-sottomano-focused-window";
     pub const EXPIRE_AFTER_MILLIS: &str = "x-sottomano-expire-after-ms";
+    pub const BROWSER_WINDOW: &str = "x-sottomano-browser-window";
+    pub const REPLACES_TOAST: &str = "x-sottomano-replaces-toast";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -104,6 +109,37 @@ pub enum ToastWindowTarget {
     #[default]
     SenderWindow,
     TitledWindow(TitledWindow),
+    BrowserWindow(BrowserWindowId),
+}
+
+impl ToastWindowTarget {
+    fn bus_hints(&self) -> HashMap<&'static str, Variant<'_>> {
+        match self {
+            ToastWindowTarget::SenderWindow => HashMap::new(),
+            ToastWindowTarget::TitledWindow(window) => HashMap::from([
+                (
+                    toast_hint_names::WINDOW_APP_ID,
+                    Variant::from(window.app_id.as_str()),
+                ),
+                (
+                    toast_hint_names::WINDOW_TITLE_PART,
+                    Variant::from(window.title_part.as_str()),
+                ),
+            ]),
+            ToastWindowTarget::BrowserWindow(browser_window) => HashMap::from([(
+                toast_hint_names::BROWSER_WINDOW,
+                Variant::from(i32::from(*browser_window)),
+            )]),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastReplacement {
+    #[default]
+    Fresh,
+    Replacing(NotificationId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -185,6 +221,8 @@ pub struct NotifyRequest {
     pub sound: ToastSound,
     #[serde(default)]
     pub expiry: ToastExpiry,
+    #[serde(default)]
+    pub replacement: ToastReplacement,
 }
 
 impl NotifyRequest {
@@ -205,19 +243,6 @@ impl NotifyRequest {
                 FocusedWindowPolicy::Skip => "skip",
             }),
         );
-        let window_hints = match &self.window {
-            ToastWindowTarget::SenderWindow => Vec::new(),
-            ToastWindowTarget::TitledWindow(window) => vec![
-                (
-                    toast_hint_names::WINDOW_APP_ID,
-                    Variant::from(window.app_id.as_str()),
-                ),
-                (
-                    toast_hint_names::WINDOW_TITLE_PART,
-                    Variant::from(window.title_part.as_str()),
-                ),
-            ],
-        };
         let tag_hint = match &self.tag {
             ToastTag::Tagged(tag) => {
                 Some((toast_hint_names::STACK_TAG, Variant::from(tag.as_str())))
@@ -268,7 +293,15 @@ impl NotifyRequest {
             }
             ToastExpiry::SeverityDefault => None,
         };
-        window_hints
+        let replacement_hint = match self.replacement {
+            ToastReplacement::Replacing(replaced_toast) => Some((
+                toast_hint_names::REPLACES_TOAST,
+                Variant::from(u32::from(replaced_toast)),
+            )),
+            ToastReplacement::Fresh => None,
+        };
+        self.window
+            .bus_hints()
             .into_iter()
             .chain([urgency_hint, focused_window_hint])
             .chain(tag_hint)
@@ -278,6 +311,7 @@ impl NotifyRequest {
             .chain(category_hint)
             .chain(sound_hint)
             .chain(expiry_hint)
+            .chain(replacement_hint)
             .collect()
     }
 }
@@ -309,102 +343,4 @@ pub trait WindowNotifications1 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
-        TitledWindow, ToastExpiry, ToastWindowTarget, toast_hint_names,
-    };
-
-    #[test]
-    fn a_minimal_request_shows_a_normal_toast_at_the_sender_window() {
-        let request: NotifyRequest =
-            serde_json::from_str(r#"{"summary": "Turn complete", "program": "maki"}"#).unwrap();
-        assert_eq!(request.window, ToastWindowTarget::SenderWindow);
-        assert_eq!(request.notification.severity, NotificationSeverity::Normal);
-        assert_eq!(
-            request.notification.focused_window,
-            FocusedWindowPolicy::Show
-        );
-        assert!(request.notification.body.is_empty());
-        assert_eq!(request.format, BodyFormat::Literal);
-    }
-
-    #[test]
-    fn a_full_request_names_its_window_body_and_actions() {
-        let request: NotifyRequest = serde_json::from_str(
-            r#"{
-                "summary": "Cursor finished in sottomano",
-                "program": "cursor",
-                "severity": "critical",
-                "focused_window": "skip",
-                "body": "**Done.**",
-                "format": "markdown",
-                "actions": [{"key": "move", "label": "Move here"}],
-                "window": {"titled-window": {"app_id": "cursor", "title_part": "sottomano"}}
-            }"#,
-        )
-        .unwrap();
-        assert_eq!(
-            request.window,
-            ToastWindowTarget::TitledWindow(TitledWindow {
-                app_id: "cursor".to_owned(),
-                title_part: "sottomano".to_owned(),
-            })
-        );
-        assert_eq!(request.format, BodyFormat::Markdown);
-        assert_eq!(request.notification.actions[0].key, "move");
-        assert_eq!(
-            request.notification.focused_window,
-            FocusedWindowPolicy::Skip
-        );
-    }
-
-    #[test]
-    fn a_requested_expiry_travels_as_a_millisecond_hint() {
-        let request: NotifyRequest = serde_json::from_str(
-            r#"{"summary": "Bash failed", "program": "claude", "expiry": {"after-millis": 5000}}"#,
-        )
-        .unwrap();
-        assert_eq!(request.expiry, ToastExpiry::AfterMillis(5000));
-        let hints = request.bus_hints(SenderBinding::Independent);
-        assert_eq!(
-            hints
-                .get(toast_hint_names::EXPIRE_AFTER_MILLIS)
-                .and_then(|millis| u32::try_from(millis).ok()),
-            Some(5000)
-        );
-    }
-
-    #[test]
-    fn a_request_without_expiry_sends_no_expiry_hint() {
-        let request: NotifyRequest =
-            serde_json::from_str(r#"{"summary": "Turn complete", "program": "maki"}"#).unwrap();
-        assert_eq!(request.expiry, ToastExpiry::SeverityDefault);
-        assert!(
-            !request
-                .bus_hints(SenderBinding::Independent)
-                .contains_key(toast_hint_names::EXPIRE_AFTER_MILLIS)
-        );
-    }
-
-    #[test]
-    fn literal_bodies_are_escaped() {
-        assert_eq!(
-            BodyFormat::Literal.markup("cargo test <all> & more"),
-            "cargo test &lt;all&gt; &amp; more"
-        );
-    }
-
-    #[test]
-    fn html_bodies_pass_unchanged() {
-        assert_eq!(BodyFormat::Html.markup("<b>done</b>"), "<b>done</b>");
-    }
-
-    #[test]
-    fn markdown_bodies_render_as_html_with_raw_html_shown_as_text() {
-        assert_eq!(
-            BodyFormat::Markdown.markup("**nobody** adds `services.bootvine` <now>"),
-            "<p><strong>nobody</strong> adds <code>services.bootvine</code> &lt;now&gt;</p>\n"
-        );
-    }
-}
+mod notify_request_tests;

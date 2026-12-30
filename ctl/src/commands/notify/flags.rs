@@ -2,8 +2,8 @@ use clap::{Args, ValueEnum};
 use jiff::SignedDuration;
 use sottomano_bus_contract::window_notifications::{
     BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
-    TitledWindow, ToastCategory, ToastExpiry, ToastProgress, ToastReply, ToastSound, ToastTag,
-    ToastWindowTarget, WindowNotification,
+    TitledWindow, ToastCategory, ToastExpiry, ToastProgress, ToastReplacement, ToastReply,
+    ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
 };
 
 fn expiry_millis(written_length: &str) -> Result<u32, String> {
@@ -213,6 +213,7 @@ impl From<NotifyFlags> for NotifyRequest {
             expiry: flags
                 .expire_after
                 .map_or(ToastExpiry::SeverityDefault, ToastExpiry::AfterMillis),
+            replacement: ToastReplacement::Fresh,
         }
     }
 }

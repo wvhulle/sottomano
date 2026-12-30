@@ -137,8 +137,20 @@ pub const BROWSER_HOST_BINARY: &str = "sottomano-browser-host";
 #[serde(rename_all = "kebab-case")]
 pub enum DownloadStage {
     Started,
+    Running { received: ByteSize, total: ByteSize },
     Finished,
+    Cancelled,
     Failed { failure_reason: String },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "source", rename_all = "kebab-case")]
+pub enum DownloadOrigin {
+    Window {
+        window_id: BrowserWindowId,
+    },
+    #[default]
+    Unreported,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +171,7 @@ pub enum NewWindowPage {
 #[serde(rename_all = "kebab-case")]
 pub enum DownloadCommand {
     Cancel,
+    Retry,
     ShowInFolder,
 }
 
@@ -200,6 +213,8 @@ pub enum ExtensionFrame {
         file_name: String,
         #[serde(default, rename = "file_path")]
         file: DownloadedFile,
+        #[serde(default)]
+        origin: DownloadOrigin,
         stage: DownloadStage,
     },
 }

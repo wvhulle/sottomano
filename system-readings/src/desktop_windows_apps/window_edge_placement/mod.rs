@@ -1,5 +1,8 @@
 use std::{cmp::Ordering, collections::HashMap};
 
+use sottomano_bus_contract::{
+    browser_page_reports::BrowserWindowId, browser_window_marker::MarkedTitle,
+};
 use sottomano_compositor_model::{
     compositor_ids::{WindowId, WorkspaceId},
     compositor_window_facts::{
@@ -230,6 +233,34 @@ impl Placement {
     }
 
     #[must_use]
+    pub fn browser_window(
+        &self,
+        sender_ancestry: &[ProcessId],
+        browser_window: BrowserWindowId,
+    ) -> Option<WindowId> {
+        let mut matching = self
+            .windows
+            .iter()
+            .filter(|window| {
+                sender_ancestry
+                    .iter()
+                    .any(|&ancestor_pid| window_pid_matches(window.pid, ancestor_pid))
+            })
+            .filter(|window| {
+                matches!(
+                    &window.title,
+                    WindowTitle::Titled(raw_title)
+                        if matches!(
+                            MarkedTitle::from(raw_title.as_str()),
+                            MarkedTitle::Marked { browser_window: marked_window, .. }
+                                if marked_window == browser_window
+                        )
+                )
+            });
+        unique(&mut matching).map(|window| window.id)
+    }
+
+    #[must_use]
     pub fn window_program(&self, id: WindowId) -> Option<WindowProgram> {
         let window = self.windows.iter().find(|window| window.id == id)?;
         let WindowAppId::Reported(app_id) = &window.app_id else {
@@ -347,3 +378,6 @@ fn unique<T>(iter: &mut impl Iterator<Item = T>) -> Option<T> {
         None => Some(first),
     }
 }
+
+#[cfg(test)]
+mod browser_window_tests;

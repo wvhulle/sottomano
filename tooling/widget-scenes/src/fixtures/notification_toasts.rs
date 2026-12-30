@@ -174,6 +174,7 @@ fn desk(id: NotificationId, opening: NotificationData) -> ShowcasedGroup {
         SenderWindowHint::Window(_) => EDITOR_POSITION_IN_VIEW,
         SenderWindowHint::TerminalShell(_)
         | SenderWindowHint::TitledWindow { .. }
+        | SenderWindowHint::BrowserWindow(_)
         | SenderWindowHint::Unhinted => TileViewPosition::OutsideView,
     };
     let compositor =

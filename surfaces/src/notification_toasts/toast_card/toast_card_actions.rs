@@ -57,8 +57,15 @@ impl<Routed> ToastCard<'_, Routed> {
                     .iter()
                     .find(|routed_action| routed_action.key == action.key)
                     .map(|routed_action| routed_action.glyph);
+                let known_glyph = match action.key.as_str() {
+                    "open" => Some(Phosphor::ArrowSquareOut(Weight::Regular)),
+                    "show-in-folder" => Some(Phosphor::FolderOpen(Weight::Regular)),
+                    "retry" => Some(Phosphor::ArrowClockwise(Weight::Regular)),
+                    "cancel" => Some(Phosphor::X(Weight::Regular)),
+                    _ => None,
+                };
                 self.action_button(
-                    match routed_glyph {
+                    match routed_glyph.or(known_glyph.map(IconGlyph::from)) {
                         Some(glyph) => ActionButtonContent::GlyphLabelled {
                             glyph,
                             label: action.label.clone(),

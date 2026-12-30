@@ -16,26 +16,19 @@ mod workspace_slide_tracking;
 use std::collections::HashMap;
 
 use iced::{Element, Subscription, widget::container};
-use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
-use sottomano_app_integration::{
-    browser::firefox::{
-        firefox_tabs::TabSound,
-        tab_details::{CaptureActivity, DeviceCaptures, PageDownloads},
-    },
-    window_caption::WindowCaption,
-};
+use slot_extras::{Extras, process_extras, slot_press_actions};
+use sottomano_app_integration::{browser::firefox::is_firefox, window_caption::WindowCaption};
 use sottomano_bus_contract::browser_page_reports::{BrowserTabId, TabCommand};
-use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
+use sottomano_compositor_model::compositor_window_facts::{WindowAppId, WindowPid};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
         nix_package_facts::{Error as NixFactsError, NixPackageFacts},
         process_tree_inspection::{Error as ProcessError, Inspection, Process},
-        unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
+        unity_launcher_badges::{self, LauncherEntries, LauncherProgress},
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::{CapturedMedium, ProcessId, WindowAudio, WindowCapture},
-    v4l2_camera_holders,
+    media_playback_audio::pipewire_audio::ProcessId,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
@@ -51,7 +44,8 @@ use crate::{
     hover_cards::{HoverCardMessage, PressAction, hover_source_value::HoverSourceValue},
     icon_catalog::window_icons::WindowAssets,
     window_list::{
-        WindowRowLayout, WindowTitleLength, process_tree::Folding, window_sounds::WindowSounds,
+        WindowDownloadLine, WindowRowLayout, WindowTitleLength, process_tree::Folding,
+        window_sounds::WindowSounds,
     },
 };
 
@@ -80,6 +74,7 @@ fn capped_window_title<'view, Message: 'view>(
 pub struct WindowList {
     pub row_layout: WindowRowLayout,
     pub title_length: WindowTitleLength,
+    pub download_line: WindowDownloadLine,
     launcher: LauncherEntries,
     jobs: JobProgress,
     folding: Folding,
@@ -235,144 +230,42 @@ impl WindowList {
         sounds: WindowSounds<'_>,
         config: &Config,
     ) -> Extras {
-        let window_config = &config.window_list;
-        let app_id = match &window_entry.app_id {
-            WindowAppId::Reported(app_id) => Some(app_id.as_str()),
-            WindowAppId::Unreported => None,
+        let process_extras = match window_entry.pid {
+            WindowPid::Reported(pid) => process_extras(pid, sounds),
+            WindowPid::Unreported => Extras::default(),
         };
-        let launcher = app_id.and_then(|app_id| self.launcher.by_app.get(app_id));
-        let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
-        let process_audio = match window_entry.pid {
-            WindowPid::Reported(pid) => sounds
-                .graph
-                .get()
-                .and_then(|graph| graph.process_audio(pid))
-                .map_or(WindowSound::Untracked, WindowSound::Tracked),
-            WindowPid::Unreported => WindowSound::Untracked,
-        };
-        let process_spectra = match window_entry.pid {
-            WindowPid::Reported(pid) => sounds
-                .graph
-                .get()
-                .and_then(|graph| graph.process_spectra(pid)),
-            WindowPid::Unreported => None,
-        };
-        let process_spectrum = process_spectra.map_or(WaveformSpectrum::Uncaptured, |spectra| {
-            WaveformSpectrum::Captured(spectra.playback)
-        });
-        let captures = match &window_entry.caption {
-            WindowCaption::FirefoxTab {
-                tab: firefox_tab, ..
-            } => firefox_tab.captures,
+        let active_extras = match &window_entry.caption {
+            WindowCaption::FirefoxTab { tab, .. } => {
+                process_extras.reported_by_tab(tab, self.download_line)
+            }
             WindowCaption::TerminalShell(_)
             | WindowCaption::BrowserTab { .. }
             | WindowCaption::EditorFile(_)
             | WindowCaption::MailFolder(_)
             | WindowCaption::Titled(_)
-            | WindowCaption::Untitled => match window_entry.pid {
-                WindowPid::Reported(pid) => {
-                    sounds
-                        .graph
-                        .get()
-                        .map_or_else(DeviceCaptures::default, |graph| {
-                            device_captures(&match sounds.camera_holders.get() {
-                                Some(camera_holders) => v4l2_camera_holders::process_captures(
-                                    graph,
-                                    camera_holders,
-                                    pid,
-                                ),
-                                None => graph.process_captures(pid),
-                            })
-                        })
+            | WindowCaption::Untitled => match &window_entry.app_id {
+                WindowAppId::Reported(app_id) if !is_firefox(app_id) => {
+                    let launcher_entry = self.launcher.app_entry(app_id);
+                    Extras {
+                        progress: match self.jobs.app_progress(app_id) {
+                            LauncherProgress::Hidden => launcher_entry.progress,
+                            job_progress @ LauncherProgress::Shown(_) => job_progress,
+                        },
+                        count: launcher_entry.count,
+                        launcher_urgency: launcher_entry.urgency,
+                        ..process_extras
+                    }
                 }
-                WindowPid::Unreported => DeviceCaptures::default(),
+                WindowAppId::Reported(_) | WindowAppId::Unreported => process_extras,
             },
         };
-        let recording_spectrum = if window_config.activity_indicators == ElementVisibility::Shown
-            && captures.microphone == CaptureActivity::Capturing
-            && let Some(spectra) = process_spectra
-        {
-            WaveformSpectrum::Captured(spectra.recording)
-        } else {
-            WaveformSpectrum::Uncaptured
-        };
-        let audio = match window_config.activity_indicators {
-            ElementVisibility::Hidden => WindowSound::Untracked,
-            ElementVisibility::Shown => match &window_entry.caption {
-                WindowCaption::FirefoxTab {
-                    tab: firefox_tab, ..
-                } => WindowSound::Tracked(match firefox_tab.sound {
-                    TabSound::Silent => WindowAudio::Silent,
-                    TabSound::Audible => WindowAudio::Audible,
-                    TabSound::Muted => WindowAudio::Muted,
-                }),
-                WindowCaption::TerminalShell(_)
-                | WindowCaption::BrowserTab { .. }
-                | WindowCaption::EditorFile(_)
-                | WindowCaption::MailFolder(_)
-                | WindowCaption::Titled(_)
-                | WindowCaption::Untitled => process_audio,
+        match config.window_list.activity_indicators {
+            ElementVisibility::Shown => active_extras,
+            ElementVisibility::Hidden => Extras {
+                captures: active_extras.captures,
+                launcher_urgency: active_extras.launcher_urgency,
+                ..Extras::default()
             },
-        };
-        let spectrum = match window_config.activity_indicators {
-            ElementVisibility::Hidden => WaveformSpectrum::Uncaptured,
-            ElementVisibility::Shown => match &window_entry.caption {
-                WindowCaption::FirefoxTab {
-                    tab: firefox_tab, ..
-                } if firefox_tab.sound != TabSound::Audible => WaveformSpectrum::Uncaptured,
-                WindowCaption::FirefoxTab { .. }
-                | WindowCaption::TerminalShell(_)
-                | WindowCaption::BrowserTab { .. }
-                | WindowCaption::EditorFile(_)
-                | WindowCaption::MailFolder(_)
-                | WindowCaption::Titled(_)
-                | WindowCaption::Untitled => process_spectrum,
-            },
-        };
-        let progress = if window_config.activity_indicators == ElementVisibility::Hidden {
-            LauncherProgress::Hidden
-        } else if let WindowCaption::FirefoxTab {
-            tab: firefox_tab, ..
-        } = &window_entry.caption
-            && let PageDownloads::Sized(sized_downloads) = firefox_tab.downloads
-        {
-            LauncherProgress::Shown(f32::from(sized_downloads.received_per_mille()) / 1000.0)
-        } else if let Some(percent) = job_percent {
-            LauncherProgress::Shown(f32::from(percent) / 100.0)
-        } else {
-            launcher.map_or(LauncherProgress::Hidden, |entry| entry.progress)
-        };
-        let count = match window_config.activity_indicators {
-            ElementVisibility::Shown => launcher.map_or(LauncherCount::Hidden, |entry| entry.count),
-            ElementVisibility::Hidden => LauncherCount::Hidden,
-        };
-        Extras {
-            audio,
-            spectrum,
-            recording_spectrum,
-            captures,
-            progress,
-            count,
-            launcher_urgency: launcher.map_or(Urgency::NotUrgent, |entry| entry.urgency),
         }
-    }
-}
-
-fn device_captures(window_capture: &WindowCapture) -> DeviceCaptures {
-    let activity = |captured_medium| {
-        if window_capture
-            .captures
-            .iter()
-            .any(|app_capture| app_capture.medium == captured_medium)
-        {
-            CaptureActivity::Capturing
-        } else {
-            CaptureActivity::Idle
-        }
-    };
-    DeviceCaptures {
-        camera: activity(CapturedMedium::Camera),
-        microphone: activity(CapturedMedium::Microphone),
-        screen: activity(CapturedMedium::Screen),
     }
 }

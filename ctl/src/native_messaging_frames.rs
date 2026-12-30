@@ -64,9 +64,11 @@ pub fn framed(json_text: &str) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use bytesize::ByteSize;
     use sottomano_bus_contract::browser_page_reports::{
-        BrowserDownloadId, BrowserTabId, DownloadCommand, DownloadStage, DownloadedFile,
-        NewTabPlacement, NewWindowContext, NewWindowPage, TabCommand,
+        BrowserDownloadId, BrowserTabId, BrowserWindowId, DownloadCommand, DownloadOrigin,
+        DownloadStage, DownloadedFile, NewTabPlacement, NewWindowContext, NewWindowPage,
+        TabCommand,
     };
 
     use super::*;
@@ -104,8 +106,36 @@ mod tests {
                 download_id: BrowserDownloadId::from(3),
                 file_name: "a.iso".to_owned(),
                 file: DownloadedFile::Unlocated,
+                origin: DownloadOrigin::Unreported,
                 stage: DownloadStage::Failed {
                     failure_reason: "NETWORK_FAILED".to_owned(),
+                },
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn running_download_frame_names_its_window_and_bytes() {
+        let json_text = r#"{"kind":"download","download_id":3,"file_name":"a.iso","file_path":"/tmp/a.iso","origin":{"source":"window","window_id":17},"stage":{"running":{"received":250,"total":1000}}}"#;
+        let frame_bytes = framed(json_text);
+        let ExtensionInput::Frame(frame) = read_extension_input(&mut frame_bytes.as_slice())
+            .await
+            .unwrap()
+        else {
+            panic!("expected a frame");
+        };
+        assert_eq!(
+            frame,
+            ExtensionFrame::Download {
+                download_id: BrowserDownloadId::from(3),
+                file_name: "a.iso".to_owned(),
+                file: DownloadedFile::Saved("/tmp/a.iso".into()),
+                origin: DownloadOrigin::Window {
+                    window_id: BrowserWindowId::from(17),
+                },
+                stage: DownloadStage::Running {
+                    received: ByteSize::b(250),
+                    total: ByteSize::b(1000),
                 },
             }
         );

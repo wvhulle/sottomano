@@ -2,7 +2,7 @@ use notulist_dictation_proxy::DictationPhase;
 use sottomano_compositor_model::compositor_styling_model::{EdgeShadowVisibility, ShellBlurDepth};
 use sottomano_surfaces::{
     notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
-    window_list::{WindowRowLayout, WindowTitleLength},
+    window_list::{WindowDownloadLine, WindowRowLayout, WindowTitleLength},
     workspace_switcher::{
         empty_workspace_folding::EmptyWorkspaces, switcher_state::WorkspacesPlacement,
     },
@@ -205,6 +205,15 @@ impl From<WindowTitleLength> for SwitchPosition {
         match window_title_length {
             WindowTitleLength::Capped => SwitchPosition::On,
             WindowTitleLength::Full => SwitchPosition::Off,
+        }
+    }
+}
+
+impl From<WindowDownloadLine> for SwitchPosition {
+    fn from(window_download_line: WindowDownloadLine) -> Self {
+        match window_download_line {
+            WindowDownloadLine::Shown => SwitchPosition::On,
+            WindowDownloadLine::Hidden => SwitchPosition::Off,
         }
     }
 }

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum WindowListIndicatorKey {
     RowLayout,
     TitleLength,
+    DownloadLine,
 }
 
 impl WindowListIndicatorKey {
@@ -14,6 +15,7 @@ impl WindowListIndicatorKey {
         match self {
             WindowListIndicatorKey::RowLayout => "Group windows by directory",
             WindowListIndicatorKey::TitleLength => "Cap window titles",
+            WindowListIndicatorKey::DownloadLine => "Show downloads in the window list",
         }
     }
 }

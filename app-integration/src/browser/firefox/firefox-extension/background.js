@@ -19,6 +19,7 @@ let nativePort = null;
 let lastReportedPages = null;
 let downloadProgressTimer = null;
 const downloadWindows = new Map();
+const bytesAtLastResume = new Map();
 let reportRunning = false;
 let reportRequested = false;
 let newTabPlacement = "same-window";
@@ -75,11 +76,47 @@ async function reopenClosedWindow() {
   }
 }
 
+async function retryDownload(downloadId) {
+  const [failedDownload] = await browser.downloads.search({ id: downloadId });
+  if (failedDownload === undefined) {
+    console.warn("sottomano found no download to retry", downloadId);
+    return;
+  }
+  const sourceWindowId = await downloadingWindowId(failedDownload);
+  const progressedSinceResume =
+    failedDownload.bytesReceived > (bytesAtLastResume.get(downloadId) ?? 0);
+  if (failedDownload.canResume && progressedSinceResume) {
+    bytesAtLastResume.set(downloadId, failedDownload.bytesReceived);
+    downloadWindows.set(downloadId, sourceWindowId);
+    await browser.downloads.resume(downloadId);
+    return;
+  }
+  bytesAtLastResume.delete(downloadId);
+  const retryOptions = {
+    url: failedDownload.url,
+    filename: downloadFileName(failedDownload.filename),
+  };
+  if (failedDownload.referrer) {
+    retryOptions.headers = [{ name: "Referer", value: failedDownload.referrer }];
+  }
+  if (failedDownload.incognito) {
+    retryOptions.incognito = true;
+  } else if (failedDownload.cookieStoreId) {
+    retryOptions.cookieStoreId = failedDownload.cookieStoreId;
+  }
+  const restartedId = await browser.downloads.download(retryOptions);
+  downloadWindows.set(restartedId, sourceWindowId);
+  requestPageReport();
+}
+
 async function followDownloadCommand(hostFrame) {
   try {
     switch (hostFrame.command) {
       case "cancel":
         await browser.downloads.cancel(hostFrame.download_id);
+        break;
+      case "retry":
+        await retryDownload(hostFrame.download_id);
         break;
       case "show-in-folder":
         await browser.downloads.show(hostFrame.download_id);
@@ -229,6 +266,32 @@ function downloadsByWindow(runningDownloads) {
   return windowDownloads;
 }
 
+function sendDownloadFrame(reportedDownload, windowId, stage) {
+  sendFrame({
+    kind: "download",
+    download_id: reportedDownload.id,
+    file_name: downloadFileName(reportedDownload.filename),
+    file_path: reportedDownload.filename,
+    origin: { source: "window", window_id: windowId },
+    stage,
+  });
+}
+
+function sendRunningDownloads(runningDownloads) {
+  runningDownloads.forEach((runningDownload) => {
+    const windowId = downloadWindows.get(runningDownload.id);
+    if (windowId === undefined) {
+      return;
+    }
+    sendDownloadFrame(runningDownload, windowId, {
+      running: {
+        received: runningDownload.bytesReceived,
+        total: Math.max(runningDownload.totalBytes, 0),
+      },
+    });
+  });
+}
+
 function followDownloadProgress(runningDownloads) {
   if (runningDownloads.length > 0 && downloadProgressTimer === null) {
     downloadProgressTimer = setInterval(requestPageReport, DOWNLOAD_PROGRESS_INTERVAL_MILLISECONDS);
@@ -245,6 +308,7 @@ async function reportOpenPages() {
     browser.downloads.search({ state: "in_progress" }),
   ]);
   followDownloadProgress(runningDownloads);
+  sendRunningDownloads(runningDownloads);
   const windowDownloads = downloadsByWindow(runningDownloads);
   const zoomPercents = await Promise.all(activeTabs.map((activeTab) => zoomPercent(activeTab.id)));
   const openPagesFrame = {
@@ -305,6 +369,16 @@ function downloadFileName(downloadPath) {
   return downloadPath.split(/[\\/]/).pop();
 }
 
+function endedStage(changedDownload) {
+  if (changedDownload.state === "complete") {
+    return "finished";
+  }
+  if (changedDownload.error === "USER_CANCELED") {
+    return "cancelled";
+  }
+  return { failed: { failure_reason: changedDownload.error ?? "interrupted" } };
+}
+
 async function reportDownloadChange(downloadDelta) {
   if (downloadDelta.state === undefined) {
     return;
@@ -313,22 +387,15 @@ async function reportDownloadChange(downloadDelta) {
   if (changedDownload === undefined) {
     return;
   }
-  const downloadFrame = {
-    kind: "download",
-    download_id: changedDownload.id,
-    file_name: downloadFileName(changedDownload.filename),
-    file_path: changedDownload.filename,
-  };
-  downloadWindows.delete(changedDownload.id);
-  requestPageReport();
-  if (downloadDelta.state.current === "complete") {
-    sendFrame({ ...downloadFrame, stage: "finished" });
-  } else if (downloadDelta.state.current === "interrupted") {
-    sendFrame({
-      ...downloadFrame,
-      stage: { failed: { failure_reason: changedDownload.error ?? "interrupted" } },
-    });
+  if (changedDownload.state !== "in_progress") {
+    const windowId =
+      downloadWindows.get(changedDownload.id) ?? (await downloadingWindowId(changedDownload));
+    if (!changedDownload.paused) {
+      downloadWindows.delete(changedDownload.id);
+    }
+    sendDownloadFrame(changedDownload, windowId, endedStage(changedDownload));
   }
+  requestPageReport();
 }
 
 async function moveTabToOwnWindow(createdTab) {
@@ -367,14 +434,10 @@ async function downloadingWindowId(createdDownload) {
 }
 
 async function reportDownloadStart(createdDownload) {
-  downloadWindows.set(createdDownload.id, await downloadingWindowId(createdDownload));
-  sendFrame({
-    kind: "download",
-    download_id: createdDownload.id,
-    file_name: downloadFileName(createdDownload.filename),
-    file_path: createdDownload.filename,
-    stage: "started",
-  });
+  const windowId = await downloadingWindowId(createdDownload);
+  if (!downloadWindows.has(createdDownload.id)) {
+    downloadWindows.set(createdDownload.id, windowId);
+  }
   requestPageReport();
 }
 
