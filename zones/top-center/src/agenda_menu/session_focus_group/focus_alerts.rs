@@ -1,12 +1,9 @@
 use sottomano_panel_nodes::group_indicators::node_tree::ChildEvent;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    notification_toasts::ongoing_toast::ToastActionButton,
+    notification_toasts::{action_looks::ActionTone, ongoing_toast::ToastActionButton},
 };
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionButtonTone,
-    login_session_presence::session_power_actions::SessionAction,
-};
+use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 
 use super::FocusIndicatorMessage;
 
@@ -14,24 +11,24 @@ pub(super) fn break_action_buttons() -> [ToastActionButton<ChildEvent<FocusIndic
     [
         ToastActionButton {
             glyph: Phosphor::Lock(Weight::Regular).into(),
+            tone: ActionTone::Affirmative,
             button_label: "Lock screen".to_owned(),
-            tone: ActionButtonTone::Affirmative,
             on_button_pressed: ChildEvent::Node(FocusIndicatorMessage::BreakStarted(
                 SessionAction::Lock,
             )),
         },
         ToastActionButton {
             glyph: Phosphor::Moon(Weight::Regular).into(),
+            tone: ActionTone::Affirmative,
             button_label: "Screen off".to_owned(),
-            tone: ActionButtonTone::Affirmative,
             on_button_pressed: ChildEvent::Node(FocusIndicatorMessage::BreakStarted(
                 SessionAction::ScreenOff,
             )),
         },
         ToastActionButton {
             glyph: Phosphor::BellSimpleZ(Weight::Regular).into(),
+            tone: ActionTone::Cautious,
             button_label: "Snooze".to_owned(),
-            tone: ActionButtonTone::Cautious,
             on_button_pressed: ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed),
         },
     ]

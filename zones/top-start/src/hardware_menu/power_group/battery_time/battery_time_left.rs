@@ -21,12 +21,11 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
-    notification_toasts::ongoing_toast::ToastActionButton,
+    notification_toasts::{action_looks::ActionTone, ongoing_toast::ToastActionButton},
     shell_theme::{status_look::StatusLook, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     Source, battery_power_profiles::upower_battery_state::BatterySource,
-    desktop_notifications::notification_data::ActionButtonTone,
 };
 use sottomano_toml_config::Config;
 
@@ -57,8 +56,8 @@ fn time_alert(
             .profiles_saving_more_power()
             .map(|saving_profile| ToastActionButton {
                 glyph: Phosphor::Leaf(Weight::Regular).into(),
+                tone: ActionTone::Affirmative,
                 button_label: saving_profile.title().to_owned(),
-                tone: ActionButtonTone::Affirmative,
                 on_button_pressed: ChildEvent::Node(PowerIndicatorMessage::SwitchToProfile(
                     saving_profile,
                 )),

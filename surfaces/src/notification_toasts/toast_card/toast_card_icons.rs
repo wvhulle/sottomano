@@ -23,8 +23,7 @@ use crate::{
     notification_toasts::toast_messages::NotificationMessage,
 };
 
-const TOAST_ICON_SIZE_PX: f32 = 44.0;
-const TOAST_APP_BADGE_SIZE_PX: f32 = 20.0;
+pub(super) const TOAST_IMAGE_SIZE_PX: f32 = 44.0;
 
 #[derive(Debug, Clone)]
 pub enum CardIcon {
@@ -51,9 +50,9 @@ pub enum CardImage {
 }
 
 #[derive(Debug, Clone)]
-pub enum CardBadge {
-    Badged(CardIcon),
-    Unbadged,
+pub enum HeaderIcon {
+    Shown(CardIcon),
+    Unknown,
 }
 
 impl CardImage {
@@ -78,7 +77,7 @@ impl CardImage {
 #[derive(Debug, Clone)]
 pub struct CardIcons {
     pub image: CardImage,
-    pub badge: CardBadge,
+    pub header_icon: HeaderIcon,
 }
 
 impl CardIcons {
@@ -93,8 +92,8 @@ impl CardIcons {
 impl From<IconGlyph> for CardIcons {
     fn from(glyph: IconGlyph) -> Self {
         Self {
-            image: CardImage::Icon(CardIcon::IconGlyph(glyph)),
-            badge: CardBadge::Unbadged,
+            image: CardImage::Imageless,
+            header_icon: HeaderIcon::Shown(CardIcon::IconGlyph(glyph)),
         }
     }
 }
@@ -105,74 +104,53 @@ pub fn resolve_icons(data: &NotificationData) -> CardIcons {
         SpecImage::ImageData(pixels) | SpecImage::LegacyIconData(pixels) => {
             CardImage::Icon(CardIcon::Handle(IconHandle::from(pixels.as_ref())))
         }
-        SpecImage::ImagePath(icon_reference) | SpecImage::AppIcon(icon_reference) => {
+        SpecImage::ImagePath(icon_reference) => {
             CardImage::referenced(icon_reference, data.image_role)
+        }
+        SpecImage::AppIcon(icon_reference) => {
+            match CardImage::referenced(icon_reference, data.image_role) {
+                CardImage::Icon(app_icon) => {
+                    return CardIcons {
+                        image: CardImage::Imageless,
+                        header_icon: HeaderIcon::Shown(app_icon),
+                    };
+                }
+                picture => picture,
+            }
         }
         SpecImage::Absent => CardImage::Imageless,
     };
-    let badge_app_icon = match &data.image {
-        SpecImage::AppIcon(_) => None,
-        SpecImage::ImageData(_)
-        | SpecImage::ImagePath(_)
-        | SpecImage::LegacyIconData(_)
-        | SpecImage::Absent => match &data.app_icon {
-            SpecAppIcon::Given(IconReference::ThemeName(icon_name)) => Some(icon_name.as_str()),
-            SpecAppIcon::Given(IconReference::FileUri(_)) | SpecAppIcon::Absent => None,
-        },
+    let given_icon_name = match &data.app_icon {
+        SpecAppIcon::Given(IconReference::ThemeName(icon_name)) => Some(icon_name.as_str()),
+        SpecAppIcon::Given(IconReference::FileUri(_)) | SpecAppIcon::Absent => None,
     };
     let desktop_entry = match &data.desktop_entry {
         DesktopEntryHint::Entry(entry) => Some(entry.as_str()),
         DesktopEntryHint::Unhinted => None,
     };
-    let badge = match badge_app_icon.or(desktop_entry) {
-        Some(app_id) => CardBadge::Badged(CardIcon::Themed(app_icon_request(app_id))),
-        None => CardBadge::Unbadged,
-    };
-    CardIcons { image, badge }
-}
-
-pub(super) fn icon_slot<'view>(
-    icons: &CardIcons,
-    icon_catalog: &IconCatalog,
-    config: &Config,
-    reveal: f32,
-    text: Color,
-) -> Option<Element<'view, NotificationMessage>> {
-    let CardImage::Icon(image) = &icons.image else {
-        return match &icons.badge {
-            CardBadge::Badged(badge) => Some(icon_widget(
-                badge,
-                icon_catalog,
-                config,
-                TOAST_ICON_SIZE_PX,
-                reveal,
-                text,
-            )),
-            CardBadge::Unbadged => None,
+    if let Some(app_id) = given_icon_name.or(desktop_entry) {
+        return CardIcons {
+            image,
+            header_icon: HeaderIcon::Shown(CardIcon::Themed(app_icon_request(app_id))),
         };
-    };
-    let main = icon_widget(
-        image,
-        icon_catalog,
-        config,
-        TOAST_ICON_SIZE_PX,
-        reveal,
-        text,
-    );
-    let CardBadge::Badged(badge) = &icons.badge else {
-        return Some(main);
-    };
-    let overlay = container(icon_widget(
-        badge,
-        icon_catalog,
-        config,
-        TOAST_APP_BADGE_SIZE_PX,
-        reveal,
-        text,
-    ))
-    .width(TOAST_ICON_SIZE_PX)
-    .height(TOAST_ICON_SIZE_PX);
-    Some(iced::widget::stack![main, overlay].clip(true).into())
+    }
+    match image {
+        CardImage::Icon(CardIcon::Themed(named_icon))
+            if matches!(
+                &data.image,
+                SpecImage::ImagePath(IconReference::ThemeName(_))
+            ) =>
+        {
+            CardIcons {
+                image: CardImage::Imageless,
+                header_icon: HeaderIcon::Shown(CardIcon::Themed(named_icon)),
+            }
+        }
+        image => CardIcons {
+            image,
+            header_icon: HeaderIcon::Unknown,
+        },
+    }
 }
 
 pub(super) fn preview_widget<'view>(
@@ -194,7 +172,7 @@ pub(super) fn preview_widget<'view>(
     container(preview).max_height(max_height).into()
 }
 
-fn icon_widget<'view>(
+pub(super) fn icon_widget<'view>(
     icon: &CardIcon,
     icon_catalog: &IconCatalog,
     config: &Config,
@@ -206,5 +184,34 @@ fn icon_widget<'view>(
         CardIcon::IconGlyph(glyph) => glyph.view(size, move |_| text.scale_alpha(reveal)),
         CardIcon::Handle(handle) => handle.view(size),
         CardIcon::Themed(request) => icon_catalog.drawable_icon(request).view(size, config),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named_image_toast(app_icon: SpecAppIcon) -> NotificationData {
+        NotificationData {
+            image: SpecImage::ImagePath(IconReference::ThemeName("firefox".to_owned())),
+            app_icon,
+            ..NotificationData::default()
+        }
+    }
+
+    #[test]
+    fn a_named_image_without_an_app_icon_moves_to_the_header() {
+        let icons = resolve_icons(&named_image_toast(SpecAppIcon::Absent));
+        assert!(matches!(icons.image, CardImage::Imageless));
+        assert!(matches!(icons.header_icon, HeaderIcon::Shown(_)));
+    }
+
+    #[test]
+    fn a_named_image_beside_an_app_icon_stays_an_image() {
+        let icons = resolve_icons(&named_image_toast(SpecAppIcon::Given(
+            IconReference::ThemeName("chat".to_owned()),
+        )));
+        assert!(matches!(icons.image, CardImage::Icon(_)));
+        assert!(matches!(icons.header_icon, HeaderIcon::Shown(_)));
     }
 }

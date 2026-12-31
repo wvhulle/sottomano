@@ -4,6 +4,7 @@ use sottomano_bus_contract::window_notifications::{
     BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
     TitledWindow, ToastCategory, ToastExpiry, ToastProgress, ToastReplacement, ToastReply,
     ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
+    action_meanings::ActionMeaningSource,
 };
 
 fn expiry_millis(written_length: &str) -> Result<u32, String> {
@@ -151,6 +152,7 @@ impl From<NotifyFlags> for NotifyRequest {
             .map(|[key, label]| NotificationActionChoice {
                 key: key.clone(),
                 label: label.clone(),
+                meaning: ActionMeaningSource::Inferred,
             })
             .collect();
         let window = match flags.window_app_id {

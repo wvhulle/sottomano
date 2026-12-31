@@ -6,13 +6,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    notification_toasts::{ongoing_toast::ToastActionButton, toast_body::definition_list},
-};
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionButtonTone,
-    desktop_windows_apps::clipboard_selection_watch::{
-        CopiedSelection, copied_text_kind::CopiedTextKind,
+    notification_toasts::{
+        action_looks::ActionTone, ongoing_toast::ToastActionButton, toast_body::definition_list,
     },
+};
+use sottomano_system_readings::desktop_windows_apps::clipboard_selection_watch::{
+    CopiedSelection, copied_text_kind::CopiedTextKind,
 };
 use sottomano_toml_config::clipboard_sharing::{ClipboardSharing, ShareCommandGlyph};
 
@@ -173,8 +172,8 @@ fn plain_action(
 ) -> ToastActionButton<CurrentClipboardMessage> {
     ToastActionButton {
         glyph: IconGlyph::from(phosphor),
+        tone: ActionTone::Plain,
         button_label: label.to_owned(),
-        tone: ActionButtonTone::Plain,
         on_button_pressed,
     }
 }
@@ -208,8 +207,8 @@ pub(super) fn copy_toast_actions(
         .iter()
         .map(|share_command| ToastActionButton {
             glyph: share_command_glyph(share_command.glyph),
+            tone: ActionTone::Plain,
             button_label: share_command.label.clone(),
-            tone: ActionButtonTone::Plain,
             on_button_pressed: CurrentClipboardMessage::Share(share_command.command.clone()),
         });
     type_actions(text)

@@ -7,6 +7,7 @@ use iced::{
         mouse, overlay, renderer,
         widget::{Operation, Tree, tree},
     },
+    border,
     mouse::Cursor,
     widget::container,
 };
@@ -36,14 +37,15 @@ impl<'view, Message> ToastCardBackdrop<'view, Message> {
     }
 }
 
-fn faded_shadow_style(resting_style: &container::Style, fade_level: f32) -> container::Style {
+fn faded_shadow_style(card_style: &container::Style, fade_level: f32) -> container::Style {
     let remaining = 1.0 - fade_level;
     container::Style {
         shadow: Shadow {
-            color: resting_style.shadow.color.scale_alpha(remaining),
-            ..resting_style.shadow
+            color: card_style.shadow.color.scale_alpha(remaining),
+            ..card_style.shadow
         },
-        ..*resting_style
+        border: border::rounded(card_style.border.radius),
+        ..container::Style::default()
     }
 }
 
@@ -97,6 +99,11 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for ToastCardBackdrop
         container::draw_background(
             renderer,
             &faded_shadow_style(shown_style, fade_level),
+            card_bounds,
+        );
+        container::draw_background(
+            renderer,
+            &shown_style.shadow(Shadow::default()),
             card_bounds,
         );
         self.content

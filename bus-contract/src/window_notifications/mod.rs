@@ -4,12 +4,16 @@ use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
 use zbus::{Type, Variant};
 
+use self::action_meanings::{ActionMeaning, ActionMeaningSource};
 use crate::{
     browser_page_reports::BrowserWindowId, bus_contract::ControlCallRefusal,
     notification_ids::NotificationId,
 };
 
+pub mod action_meanings;
+
 pub mod toast_hint_names {
+    pub const ACTION_MEANINGS: &str = "x-sottomano-action-meanings";
     pub const STACK_TAG: &str = "x-dunst-stack-tag";
     pub const PROGRESS_PERCENT: &str = "value";
     pub const REPLY_PLACEHOLDER: &str = "x-kde-reply-placeholder-text";
@@ -77,10 +81,27 @@ pub enum FocusedWindowPolicy {
     Skip,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotificationActionChoice {
     pub key: String,
     pub label: String,
+    #[serde(default)]
+    pub meaning: ActionMeaningSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct KeyedActionLabel {
+    pub key: String,
+    pub label: String,
+}
+
+impl From<&NotificationActionChoice> for KeyedActionLabel {
+    fn from(choice: &NotificationActionChoice) -> Self {
+        Self {
+            key: choice.key.clone(),
+            label: choice.label.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,6 +321,26 @@ impl NotifyRequest {
             )),
             ToastReplacement::Fresh => None,
         };
+        let stated_meanings: HashMap<&str, ActionMeaning> = self
+            .notification
+            .actions
+            .iter()
+            .filter_map(|choice| match choice.meaning {
+                ActionMeaningSource::Stated(meaning) => Some((choice.key.as_str(), meaning)),
+                ActionMeaningSource::Inferred => None,
+            })
+            .collect();
+        let meanings_hint = if stated_meanings.is_empty() {
+            None
+        } else {
+            Some((
+                toast_hint_names::ACTION_MEANINGS,
+                Variant::from(
+                    serde_json::to_string(&stated_meanings)
+                        .expect("a map from text to unit variants is always valid JSON"),
+                ),
+            ))
+        };
         self.window
             .bus_hints()
             .into_iter()
@@ -312,6 +353,7 @@ impl NotifyRequest {
             .chain(sound_hint)
             .chain(expiry_hint)
             .chain(replacement_hint)
+            .chain(meanings_hint)
             .collect()
     }
 }
@@ -335,7 +377,7 @@ pub trait WindowNotifications1 {
         program: &str,
         summary: &str,
         body: &str,
-        actions: &[NotificationActionChoice],
+        actions: &[KeyedActionLabel],
         hints: HashMap<&str, Variant<'_>>,
     ) -> Result<NotificationId, ControlCallRefusal>;
 

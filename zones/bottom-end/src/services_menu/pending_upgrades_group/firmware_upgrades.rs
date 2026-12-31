@@ -39,12 +39,14 @@ use sottomano_surfaces::{
     },
     indicator_keys::pending_upgrade_indicators::PendingUpgradeKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    notification_toasts::ongoing_toast::{SeverityToast, ToastActionButton},
+    notification_toasts::{
+        action_looks::ActionTone,
+        ongoing_toast::{SeverityToast, ToastActionButton},
+    },
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
-    desktop_notifications::notification_data::ActionButtonTone,
     host_machine_identity::{
         fwupd_firmware_upgrades::{
             FirmwareReleaseDate, FirmwareUpgrade, FirmwareUpgradesSource, ReleaseSummary, Urgency,
@@ -137,8 +139,8 @@ fn firmware_upgrades_alert(
             toast: SeverityToast::new(Severity::Warning, "Firmware upgrade available").into(),
             action_buttons: vec![ToastActionButton {
                 glyph: Phosphor::DownloadSimple(Weight::Regular).into(),
+                tone: ActionTone::Affirmative,
                 button_label: "Install".to_owned(),
-                tone: ActionButtonTone::Affirmative,
                 on_button_pressed: ChildEvent::Node(FirmwareInstallMessage::Install(
                     install_command(config),
                 )),

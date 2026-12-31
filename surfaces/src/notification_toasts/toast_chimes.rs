@@ -3,7 +3,7 @@ use std::mem;
 use iced::Task;
 use sottomano_system_commands::desktop_notifications::{
     alert_sound_player,
-    alert_sound_policy::{SoundChoice, ToastSlot, sound_choice},
+    alert_sound_policy::{SoundChoice, ToastActions, ToastSlot, sound_choice},
 };
 use sottomano_system_readings::desktop_notifications::notification_data::{
     NotificationData, NotifyingAppName,
@@ -28,6 +28,7 @@ pub enum Chime {
 #[must_use]
 pub fn arrival_chime(
     data: &NotificationData,
+    actions: ToastActions,
     toast_slot: ToastSlot,
     alert_sound: AlertSound,
     palette: &ToastSoundPalette,
@@ -38,7 +39,7 @@ pub fn arrival_chime(
     };
     match alert_sound {
         AlertSound::Audible => Chime::Awaiting {
-            sound_choice: sound_choice(data, toast_slot, palette),
+            sound_choice: sound_choice(data, actions, toast_slot, palette),
             program,
         },
         AlertSound::Silent => Chime::Rung,

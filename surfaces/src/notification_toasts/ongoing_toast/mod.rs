@@ -6,10 +6,7 @@ pub use sottomano_system_readings::desktop_notifications::notification_data::Not
 use sottomano_system_readings::{
     ai_usage_spend::usage_quota::{Pace, Quota},
     desktop_notifications::{
-        notification_data::{
-            ActionButtonTone, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-            NotifyingAppName,
-        },
+        notification_data::{ExpireTimeout, NotificationBody, NotificationData, NotifyingAppName},
         spec_hints::SoundRequest,
     },
     system_protocol_clients::bus_connection_lifecycle::MessageBus,
@@ -29,6 +26,7 @@ use crate::{
     },
     node_paths::IndicatorPath,
     notification_toasts::{
+        action_looks::ActionTone,
         announced_change::{AnnouncedChange, ChangeToastRequest},
         toast_body::definition_list,
     },
@@ -88,8 +86,8 @@ fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> Mark
 #[derive(Debug, Clone)]
 pub struct ToastActionButton<Message> {
     pub glyph: IconGlyph,
+    pub tone: ActionTone,
     pub button_label: String,
-    pub tone: ActionButtonTone,
     pub on_button_pressed: Message,
 }
 
@@ -100,8 +98,8 @@ impl<Message> ToastActionButton<Message> {
     ) -> ToastActionButton<Lifted> {
         ToastActionButton {
             glyph: self.glyph,
-            button_label: self.button_label,
             tone: self.tone,
+            button_label: self.button_label,
             on_button_pressed: lift(self.on_button_pressed),
         }
     }
@@ -109,21 +107,10 @@ impl<Message> ToastActionButton<Message> {
 
 pub struct RoutedToastAction<Routed> {
     pub key: String,
+    pub label: String,
     pub glyph: IconGlyph,
+    pub tone: ActionTone,
     pub on_pressed: Routed,
-}
-
-#[must_use]
-pub fn offered_button_actions<Message>(buttons: &[ToastActionButton<Message>]) -> Vec<NotifAction> {
-    buttons
-        .iter()
-        .enumerate()
-        .map(|(position, button)| NotifAction {
-            key: position.to_string(),
-            label: button.button_label.clone(),
-            tone: button.tone,
-        })
-        .collect()
 }
 
 pub fn routed_button_actions<Message, Routed>(
@@ -135,7 +122,9 @@ pub fn routed_button_actions<Message, Routed>(
         .enumerate()
         .map(|(position, button)| RoutedToastAction {
             key: position.to_string(),
+            label: button.button_label,
             glyph: button.glyph,
+            tone: button.tone,
             on_pressed: lift(button.on_button_pressed),
         })
         .collect()
@@ -312,7 +301,6 @@ impl<Message> OngoingToast<Message> {
         NotificationData {
             body: NotificationBody::from(&self.body),
             progress: self.progress,
-            actions: offered_button_actions(&self.action_buttons),
             severity: self.severity,
             sound_request: self.sound.clone(),
             expire_timeout: ExpireTimeout::Never,

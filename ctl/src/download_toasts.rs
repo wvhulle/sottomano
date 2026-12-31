@@ -11,6 +11,7 @@ use sottomano_bus_contract::{
         BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity,
         NotifyRequest, ToastCategory, ToastExpiry, ToastProgress, ToastReplacement, ToastReply,
         ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
+        action_meanings::{ActionMeaning, ActionMeaningSource},
     },
 };
 use tokio::{io::AsyncWrite, process::Command};
@@ -50,6 +51,15 @@ impl DownloadToastAction {
             DownloadToastAction::Retry => "Retry",
             DownloadToastAction::Open => "Open",
             DownloadToastAction::ShowInFolder => "Show in folder",
+        }
+    }
+
+    const fn meaning(self) -> ActionMeaning {
+        match self {
+            DownloadToastAction::Cancel => ActionMeaning::Cancel,
+            DownloadToastAction::Retry => ActionMeaning::Retry,
+            DownloadToastAction::Open => ActionMeaning::Open,
+            DownloadToastAction::ShowInFolder => ActionMeaning::ShowInFolder,
         }
     }
 
@@ -146,6 +156,7 @@ pub fn download_toast(
                 .map(|action| NotificationActionChoice {
                     key: action.action_key().to_owned(),
                     label: action.label().to_owned(),
+                    meaning: ActionMeaningSource::Stated(action.meaning()),
                 })
                 .collect(),
             focused_window: FocusedWindowPolicy::Show,

@@ -4,7 +4,9 @@ use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_bus_contract::{
     browser_page_reports::BrowserWindowId,
     bus_contract::ControlCallRefusal,
-    window_notifications::{FocusedWindowPolicy, NotificationActionChoice, toast_hint_names},
+    window_notifications::{
+        FocusedWindowPolicy, KeyedActionLabel, action_meanings::ActionMeaning, toast_hint_names,
+    },
 };
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use tokio::sync::{OnceCell, mpsc};
@@ -12,6 +14,7 @@ use zbus::{Connection, OwnedVariant, fdo::DBusProxy, message::Header};
 
 use crate::{
     desktop_notifications::{
+        action_keyword_meanings::inferred_action_meaning,
         freedesktop_notification_server::{
             notification_hint_parsing::{hint_progress, parse_urgency},
             sender_process,
@@ -19,7 +22,7 @@ use crate::{
         notification_data::{
             ExpireTimeout, IssuedNotificationIds, NotifAction, NotificationBody, NotificationData,
             NotificationId, NotificationProgress, NotificationReplacement, NotifyingAppName,
-            ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent, action_key_tone,
+            ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent,
         },
         spec_hints::{
             IconReference, SoundRequest, SpecAppIcon, hint_str, notification_category,
@@ -51,6 +54,7 @@ fn notification_body(body_markup: String) -> NotificationBody {
 }
 
 struct ToastDetails {
+    stated_meanings: HashMap<String, ActionMeaning>,
     severity: Severity,
     focused_window: FocusedWindowPolicy,
     window_id_hint: SenderWindowHint,
@@ -88,6 +92,16 @@ fn hinted_focused_window(hints: &HashMap<String, OwnedVariant>) -> FocusedWindow
     }
 }
 
+fn stated_action_meanings(hints: &HashMap<String, OwnedVariant>) -> HashMap<String, ActionMeaning> {
+    let Some(meanings_json) = hint_str(hints, toast_hint_names::ACTION_MEANINGS) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&meanings_json).unwrap_or_else(|unreadable| {
+        tracing::warn!(error = %unreadable, "unreadable action-meanings hint");
+        HashMap::new()
+    })
+}
+
 fn hinted_expire_timeout(hints: &HashMap<String, OwnedVariant>) -> ExpireTimeout {
     prop::<u32>(hints, toast_hint_names::EXPIRE_AFTER_MILLIS)
         .map_or(ExpireTimeout::ServerDefault, |millis| {
@@ -112,14 +126,12 @@ fn hinted_toast_details(
     hints: &HashMap<String, OwnedVariant>,
     header: &Header<'_>,
 ) -> ToastDetails {
-    let reply = hint_str(hints, toast_hint_names::REPLY_PLACEHOLDER).map_or(
-        ReplyPrompt::NotOffered,
-        |placeholder| ReplyPrompt::Offered {
-            placeholder,
-            submit: "Send".to_owned(),
-        },
-    );
+    let reply = hint_str(hints, toast_hint_names::REPLY_PLACEHOLDER)
+        .map_or(ReplyPrompt::NotOffered, |placeholder| {
+            ReplyPrompt::Offered { placeholder }
+        });
     ToastDetails {
+        stated_meanings: stated_action_meanings(hints),
         severity: parse_urgency(hints),
         focused_window: hinted_focused_window(hints),
         window_id_hint: hinted_window(hints),
@@ -141,7 +153,7 @@ struct SentNotification {
     program: String,
     summary: String,
     body: String,
-    actions: Vec<NotificationActionChoice>,
+    actions: Vec<KeyedActionLabel>,
 }
 
 impl WindowNotifications {
@@ -170,10 +182,13 @@ impl WindowNotifications {
             actions: notification
                 .actions
                 .into_iter()
-                .map(|choice| NotifAction {
-                    tone: action_key_tone(&choice.key),
-                    key: choice.key,
-                    label: choice.label,
+                .map(|offered| NotifAction {
+                    meaning: match details.stated_meanings.get(&offered.key) {
+                        Some(stated_meaning) => *stated_meaning,
+                        None => inferred_action_meaning(&offered.key, &offered.label),
+                    },
+                    key: offered.key,
+                    label: offered.label,
                 })
                 .collect(),
             severity: details.severity,
@@ -212,7 +227,7 @@ impl WindowNotifications {
         program: String,
         summary: String,
         body: String,
-        actions: Vec<NotificationActionChoice>,
+        actions: Vec<KeyedActionLabel>,
         hints: HashMap<String, OwnedVariant>,
         #[zbus(header)] header: Header<'_>,
     ) -> Result<NotificationId, ControlCallRefusal> {

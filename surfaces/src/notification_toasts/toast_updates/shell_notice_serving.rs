@@ -15,7 +15,7 @@ use crate::{
     background_runtime::clock::Clock,
     notification_toasts::{
         ToastLayerHost,
-        ongoing_toast::{offered_button_actions, routed_button_actions},
+        ongoing_toast::routed_button_actions,
         toast_identity::ToastId,
         toast_notice::{ActionableToastNotice, ToastNotice},
     },
@@ -54,14 +54,9 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     where
         Routed: From<Interaction> + From<ActionMessage>,
     {
-        let plain_toast = shell_notice_content(actionable.notice, clock.wall);
         let actionable_toast = ToastContent {
-            data: NotificationData {
-                actions: offered_button_actions(&actionable.action_buttons),
-                ..plain_toast.data
-            },
             routed_actions: routed_button_actions(actionable.action_buttons, Routed::from),
-            ..plain_toast
+            ..shell_notice_content(actionable.notice, clock.wall)
         };
         self.admit(actionable_toast, placement, window_processes, config, clock)
     }

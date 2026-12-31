@@ -18,8 +18,8 @@ use sottomano_surfaces::{
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
-        ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationId,
-        NotificationProgress, NotifyingAppName, SenderWindowHint, action_key_tone,
+        ActionMeaning, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
+        NotificationId, NotificationProgress, NotifyingAppName, SenderWindowHint,
     },
     spec_hints::SoundRequest,
 };
@@ -109,9 +109,9 @@ pub fn actions() -> ShowcasedGroup {
             summary: ACTIONS_SUMMARY.to_owned(),
             body: NotificationBody::Text("Design review, Thursday 14:00".to_owned()),
             actions: vec![
-                action("accept", "Accept"),
-                action("later", "Later"),
-                action("deny", "Decline"),
+                action("accept", "Accept", ActionMeaning::Accept),
+                action("later", "Later", ActionMeaning::Postpone),
+                action("deny", "Decline", ActionMeaning::Decline),
             ],
             expire_timeout: ExpireTimeout::Never,
             ..quiet_toast()
@@ -161,11 +161,11 @@ fn quiet_toast() -> NotificationData {
     }
 }
 
-fn action(key: &str, label: &str) -> NotifAction {
+fn action(key: &str, label: &str, meaning: ActionMeaning) -> NotifAction {
     NotifAction {
         key: key.to_owned(),
         label: label.to_owned(),
-        tone: action_key_tone(key),
+        meaning,
     }
 }
 

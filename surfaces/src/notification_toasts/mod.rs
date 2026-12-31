@@ -1,3 +1,4 @@
+pub mod action_looks;
 pub mod announced_change;
 pub mod membership_changes;
 pub mod ongoing_toast;
@@ -48,7 +49,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 use toast_card::{
     ToastCard,
-    toast_card_icons::{CardBadge, CardIcon, CardImage},
+    toast_card_icons::{CardIcon, CardImage, HeaderIcon},
 };
 pub use toast_lifecycle::Notification;
 use toast_lifecycle::{BodyClick, ToastPresence, toast_reveal::ToastReveal};
@@ -91,7 +92,6 @@ impl Default for NotificationSettings {
 #[derive(Debug, Clone, Copy)]
 pub struct ToastSurfaceStyle {
     pub notification_appearance: LayerAppearance,
-    pub panel_appearance: LayerAppearance,
     pub panel_clearance: Padding,
     pub background_fade: CardBackgroundFade,
 }
@@ -190,13 +190,13 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                     CardImage::Icon(icon) | CardImage::Preview { icon, .. } => Some(icon),
                     CardImage::Imageless => None,
                 };
-                let badge_icon = match &notification.icons.badge {
-                    CardBadge::Badged(icon) => Some(icon),
-                    CardBadge::Unbadged => None,
+                let header_icon = match &notification.icons.header_icon {
+                    HeaderIcon::Shown(icon) => Some(icon),
+                    HeaderIcon::Unknown => None,
                 };
                 image_icon
                     .into_iter()
-                    .chain(badge_icon)
+                    .chain(header_icon)
                     .filter_map(CardIcon::icon_request)
                     .cloned()
             })
@@ -212,7 +212,6 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         extended_palette: Extended,
         ToastSurfaceStyle {
             notification_appearance,
-            panel_appearance,
             panel_clearance,
             background_fade,
         }: ToastSurfaceStyle,
@@ -243,7 +242,6 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                                 config,
                                 extended_palette,
                                 notification_appearance,
-                                panel_appearance,
                                 clock.wall,
                             )
                             .background_fade(background_fade)

@@ -245,7 +245,6 @@ impl ShowcaseState {
             *palette_theme(&self.config.theme.palette).extended_palette(),
             ToastSurfaceStyle {
                 notification_appearance: self.appearance.notifications,
-                panel_appearance: self.appearance.panels.look,
                 panel_clearance: Padding::ZERO,
                 background_fade: CardBackgroundFade::Resting,
             },

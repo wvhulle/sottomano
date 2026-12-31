@@ -9,9 +9,9 @@ use zbus::OwnedVariant;
 use super::{NIRI_WINDOW_ID_HINT, TERMINAL_SHELL_PID_HINT, WINDOW_ID_HINT};
 use crate::{
     desktop_notifications::{
+        action_keyword_meanings::inferred_action_meaning,
         notification_data::{
             CompositorWindowText, NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint,
-            action_key_tone,
         },
         spec_hints::hint_str,
     },
@@ -26,7 +26,7 @@ pub(super) fn parse_actions(actions: &[String]) -> Vec<NotifAction> {
         .map(|pair| NotifAction {
             key: pair[0].clone(),
             label: pair[1].clone(),
-            tone: action_key_tone(pair[0].as_str()),
+            meaning: inferred_action_meaning(&pair[0], &pair[1]),
         })
         .collect()
 }
@@ -91,7 +91,5 @@ pub(super) fn reply_prompt(
     ReplyPrompt::Offered {
         placeholder: hint_str(hints, "x-kde-reply-placeholder-text")
             .unwrap_or_else(|| action.label.clone()),
-        submit: hint_str(hints, "x-kde-reply-submit-button-text")
-            .unwrap_or_else(|| "Send".to_owned()),
     }
 }

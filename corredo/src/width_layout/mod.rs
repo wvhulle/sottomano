@@ -1,5 +1,7 @@
 mod equal_width_column;
 pub use equal_width_column::{EqualWidthColumn, equal_width_column};
+mod equal_width_grid;
+pub use equal_width_grid::{EqualWidthGrid, equal_width_grid};
 mod center_pinned_row;
 pub use center_pinned_row::{CenterPinnedRow, center_pinned_row};
 mod fair_column_widths;

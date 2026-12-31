@@ -11,7 +11,7 @@ use sottomano_bus_contract::{
     notification_ids::NotificationId,
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationOutcomesProxy},
     window_notifications::{
-        NotifyRequest, SenderBinding, ToastReplacement, WindowNotifications1Proxy,
+        KeyedActionLabel, NotifyRequest, SenderBinding, ToastReplacement, WindowNotifications1Proxy,
     },
 };
 use sottomano_system_ids::ProcessId;
@@ -56,12 +56,17 @@ async fn show_download_toast(
     notifications: &WindowNotifications1Proxy<'_>,
 ) -> Result<NotificationId, ControlCallRefusal> {
     let notification = &toast.notification;
+    let offered_actions: Vec<KeyedActionLabel> = notification
+        .actions
+        .iter()
+        .map(KeyedActionLabel::from)
+        .collect();
     notifications
         .notify(
             &notification.program,
             &notification.summary,
             &notification.body,
-            &notification.actions,
+            &offered_actions,
             toast.bus_hints(SenderBinding::Independent),
         )
         .await

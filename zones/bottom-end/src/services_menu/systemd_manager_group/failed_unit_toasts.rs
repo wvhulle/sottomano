@@ -10,20 +10,18 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     notification_toasts::{
+        action_looks::ActionTone,
         ongoing_toast::{OngoingToast, ToastActionButton, ToastBody, moment_text},
         toast_body::definition_list,
     },
 };
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionButtonTone,
-    systemd_units_journal::{
-        UnitStateChange,
-        failed_units::{
-            FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
-            UNIT_FAILURE_PRIORITY,
-        },
-        journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
+use sottomano_system_readings::systemd_units_journal::{
+    UnitStateChange,
+    failed_units::{
+        FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
+        UNIT_FAILURE_PRIORITY,
     },
+    journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
 };
 use sottomano_toml_config::{
     Config,
@@ -60,14 +58,14 @@ pub(super) fn failed_units_alert(
             [
                 ToastActionButton {
                     glyph: Phosphor::Info(Weight::Regular).into(),
+                    tone: ActionTone::Plain,
                     button_label: "Info".to_owned(),
-                    tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Info),
                 },
                 ToastActionButton {
                     glyph: Phosphor::Bug(Weight::Regular).into(),
+                    tone: ActionTone::Plain,
                     button_label: "Debug".to_owned(),
-                    tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Debug),
                 },
             ]
@@ -75,8 +73,8 @@ pub(super) fn failed_units_alert(
             .chain(match &crash.core_file {
                 CoreFileStorage::OnDisk(file) => Some(ToastActionButton {
                     glyph: Phosphor::Copy(Weight::Regular).into(),
+                    tone: ActionTone::Plain,
                     button_label: "Copy path".to_owned(),
-                    tone: ActionButtonTone::Plain,
                     on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::CopyToClipboard(
                         file.display().to_string(),
                     )),
@@ -99,8 +97,8 @@ pub(super) fn failed_units_alert(
         [
             ToastActionButton {
                 glyph: Phosphor::ArrowClockwise(Weight::Regular).into(),
+                tone: ActionTone::Affirmative,
                 button_label: "Restart".to_owned(),
-                tone: ActionButtonTone::Affirmative,
                 on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::RestartFailedUnit(
                     FailedUnitRestart {
                         unit_scope: failed.scope,
@@ -110,14 +108,14 @@ pub(super) fn failed_units_alert(
             },
             ToastActionButton {
                 glyph: Phosphor::Scroll(Weight::Regular).into(),
+                tone: ActionTone::Plain,
                 button_label: "Journal".to_owned(),
-                tone: ActionButtonTone::Plain,
                 on_button_pressed: open_unit_log,
             },
             ToastActionButton {
                 glyph: Phosphor::Copy(Weight::Regular).into(),
+                tone: ActionTone::Plain,
                 button_label: "Copy name".to_owned(),
-                tone: ActionButtonTone::Plain,
                 on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::CopyToClipboard(
                     unit.name.clone(),
                 )),

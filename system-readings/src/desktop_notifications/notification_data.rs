@@ -7,7 +7,7 @@ use sottomano_app_integration::shell_integration::shell_reports::ShellIntegratio
 use sottomano_bus_contract::browser_page_reports::BrowserWindowId;
 pub use sottomano_bus_contract::{
     notification_ids::{CloseReason, NotANotificationId, NotificationId},
-    window_notifications::FocusedWindowPolicy,
+    window_notifications::{FocusedWindowPolicy, action_meanings::ActionMeaning},
 };
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_system_ids::ProcessId;
@@ -45,28 +45,11 @@ impl ExpireTimeout {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionButtonTone {
-    Plain,
-    Affirmative,
-    Cautious,
-    Destructive,
-}
-
-#[must_use]
-pub fn action_key_tone(action_key: &str) -> ActionButtonTone {
-    match action_key {
-        "quit" | "deny" | "end" | "reject" => ActionButtonTone::Destructive,
-        "stop" | "cancel" | "later" | "snooze" => ActionButtonTone::Cautious,
-        _ => ActionButtonTone::Affirmative,
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct NotifAction {
     pub key: String,
     pub label: String,
-    pub tone: ActionButtonTone,
+    pub meaning: ActionMeaning,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -173,7 +156,6 @@ impl NotificationData {
 pub enum ReplyPrompt {
     Offered {
         placeholder: String,
-        submit: String,
     },
     #[default]
     NotOffered,

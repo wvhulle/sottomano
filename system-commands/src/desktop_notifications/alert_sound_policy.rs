@@ -115,6 +115,7 @@ fn category_sound(
 #[must_use]
 pub fn sound_choice(
     data: &NotificationData,
+    actions: ToastActions,
     toast_slot: ToastSlot,
     palette: &ToastSoundPalette,
 ) -> SoundChoice {
@@ -123,11 +124,6 @@ pub fn sound_choice(
     {
         return SoundChoice::Silent;
     }
-    let actions = if data.actions.is_empty() {
-        ToastActions::Actionless
-    } else {
-        ToastActions::Actionable
-    };
     unshown_sound_choice(
         &data.sound_request,
         &data.category,
@@ -209,11 +205,13 @@ mod tests {
         let palette = palette("events", &BTreeMap::new());
         let finished = sound_choice(
             &toast(NotificationCategory::AgentFinished, Severity::Normal),
+            ToastActions::Actionless,
             ToastSlot::Vacant,
             &palette,
         );
         let waiting = sound_choice(
             &toast(NotificationCategory::AgentWaiting, Severity::Normal),
+            ToastActions::Actionless,
             ToastSlot::Vacant,
             &palette,
         );
@@ -236,6 +234,7 @@ mod tests {
         let palette = palette("override", &overrides);
         let finished = sound_choice(
             &toast(NotificationCategory::AgentFinished, Severity::Normal),
+            ToastActions::Actionless,
             ToastSlot::Vacant,
             &palette,
         );
@@ -265,6 +264,9 @@ mod tests {
         let shown = ToastSlot::Occupied {
             shown_severity: Severity::Critical,
         };
-        assert_eq!(sound_choice(&refresh, shown, &palette), SoundChoice::Silent);
+        assert_eq!(
+            sound_choice(&refresh, ToastActions::Actionless, shown, &palette),
+            SoundChoice::Silent
+        );
     }
 }

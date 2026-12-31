@@ -33,14 +33,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                                 .shell_settings
                                 .notification_popups
                                 .appearance(),
-                            panel_appearance: self
-                                .panel_contents
-                                .panel_menus
-                                .shared_state
-                                .shell_settings
-                                .panels
-                                .layer
-                                .appearance(),
                             panel_clearance: self.panel_clearance(output),
                             background_fade: background_fade_on(
                                 output,

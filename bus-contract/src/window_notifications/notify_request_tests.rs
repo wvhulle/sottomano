@@ -1,7 +1,34 @@
+use std::collections::HashMap;
+
 use super::{
     BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
-    TitledWindow, ToastExpiry, ToastWindowTarget, toast_hint_names,
+    TitledWindow, ToastExpiry, ToastWindowTarget, action_meanings::ActionMeaning, toast_hint_names,
 };
+
+#[test]
+fn only_stated_action_meanings_travel_as_a_hint() {
+    let request: NotifyRequest = serde_json::from_str(
+        r#"{
+            "summary": "Downloaded",
+            "program": "firefox",
+            "actions": [
+                {"key": "open", "label": "Open", "meaning": {"stated": "open"}},
+                {"key": "other", "label": "Other"}
+            ]
+        }"#,
+    )
+    .unwrap();
+    let hints = request.bus_hints(SenderBinding::Independent);
+    let stated_meanings: HashMap<String, ActionMeaning> = hints
+        .get(toast_hint_names::ACTION_MEANINGS)
+        .and_then(|meanings_json| <&str>::try_from(meanings_json).ok())
+        .map(|meanings_json| serde_json::from_str(meanings_json).unwrap())
+        .unwrap();
+    assert_eq!(
+        stated_meanings,
+        HashMap::from([("open".to_owned(), ActionMeaning::Open)])
+    );
+}
 
 #[test]
 fn a_minimal_request_shows_a_normal_toast_at_the_sender_window() {

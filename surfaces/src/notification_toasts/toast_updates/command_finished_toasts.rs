@@ -7,7 +7,7 @@ use sottomano_app_integration::{
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
-        NotifAction, NotificationBody, NotificationData, SenderWindowHint, action_key_tone,
+        ActionMeaning, NotifAction, NotificationBody, NotificationData, SenderWindowHint,
     },
     spec_hints::{IconReference, SpecAppIcon},
 };
@@ -24,11 +24,11 @@ enum CommandOutcome {
     Failed { exit_code: i32 },
 }
 
-fn window_action(key: &str, label: &str) -> NotifAction {
+fn window_action(key: &str, label: &str, meaning: ActionMeaning) -> NotifAction {
     NotifAction {
         key: key.to_owned(),
         label: label.to_owned(),
-        tone: action_key_tone(key),
+        meaning,
     }
 }
 
@@ -71,8 +71,8 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 (status)
             })),
             actions: vec![
-                window_action("move", "Move here"),
-                window_action("quit", "Quit"),
+                window_action("move", "Move here", ActionMeaning::MoveWindow),
+                window_action("quit", "Quit", ActionMeaning::Quit),
             ],
             window_id_hint: SenderWindowHint::TerminalShell(shell_pid),
             ..NotificationData::shell_notification(summary)

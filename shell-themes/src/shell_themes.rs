@@ -316,7 +316,7 @@ fn floating_glass_looks() -> SchemeLooks {
             .backdrop_blur(BackdropBlur::Blurred),
         notifications: base
             .notifications
-            .opacity(0.3)
+            .opacity(0.8)
             .backdrop_blur(BackdropBlur::Blurred),
         tooltips: base
             .tooltips

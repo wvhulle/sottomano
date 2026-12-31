@@ -9,7 +9,9 @@ use sottomano_bus_contract::{
     notification_ids::NotificationId,
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},
     session_bus_reach::{PanelDelivery, panel_delivery},
-    window_notifications::{NotifyRequest, SenderBinding, WindowNotifications1Proxy},
+    window_notifications::{
+        KeyedActionLabel, NotifyRequest, SenderBinding, WindowNotifications1Proxy,
+    },
 };
 use zbus::{
     Connection, MatchRule, Message, MessageStream, message::Type as MessageKind,
@@ -127,12 +129,17 @@ async fn show_request(
     sender_binding: SenderBinding,
 ) -> Result<NotificationId, ControlCallRefusal> {
     let notification = &request.notification;
+    let offered_actions: Vec<KeyedActionLabel> = notification
+        .actions
+        .iter()
+        .map(KeyedActionLabel::from)
+        .collect();
     notifications
         .notify(
             &notification.program,
             &notification.summary,
             &notification.body,
-            &notification.actions,
+            &offered_actions,
             request.bus_hints(sender_binding),
         )
         .await

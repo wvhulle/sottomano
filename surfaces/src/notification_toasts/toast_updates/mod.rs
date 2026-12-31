@@ -15,7 +15,8 @@ use iced::{
 };
 use quiet_hours_holding::hold_while_quiet;
 use sottomano_system_commands::desktop_notifications::{
-    alert_sound_policy::ToastSlot, freedesktop_notification_signals::notification_signal_sink,
+    alert_sound_policy::{ToastActions, ToastSlot},
+    freedesktop_notification_signals::notification_signal_sink,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
@@ -221,7 +222,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .map_or(ToastSlot::Vacant, |shown_severity| ToastSlot::Occupied {
                 shown_severity,
             });
-        let chime = arrival_chime(data, toast_slot, settings.alert_sound, &config.toast_sounds);
+        let offered_actions = if data.actions.is_empty() && toast.routed_actions.is_empty() {
+            ToastActions::Actionless
+        } else {
+            ToastActions::Actionable
+        };
+        let chime = arrival_chime(
+            data,
+            offered_actions,
+            toast_slot,
+            settings.alert_sound,
+            &config.toast_sounds,
+        );
         tasks.push(self.close_all(stacked_predecessors, CloseReason::Undefined, config));
         let shown = self.live.iter_mut().find(|live_notification| {
             live_notification.id == id && live_notification.presence == ToastPresence::Shown
@@ -264,11 +276,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .showing()
             .filter(|notif| {
                 let window = notif.place.window;
-                let window_owned = notif
-                    .data
-                    .actions
-                    .iter()
-                    .all(|action| matches!(action.key.as_str(), "move" | "quit"));
+                let window_owned = notif.routed_actions.is_empty()
+                    && notif
+                        .data
+                        .actions
+                        .iter()
+                        .all(|action| matches!(action.key.as_str(), "move" | "quit"));
                 window != ToastWindow::Unanchored
                     && window_owned
                     && window.open_in(placement).is_none()
