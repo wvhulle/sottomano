@@ -40,7 +40,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 repository = "https://codeberg.org/wvhulle/sottomano"
-version = "0.3.0"
+version = "0.4.0"
 
 [workspace.metadata.dylint]
 libraries = [{ git = "https://codeberg.org/wvhulle/kanna", pattern = "lints" }]

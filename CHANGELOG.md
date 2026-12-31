@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://codeberg.org/wvhulle/sottomano/compare/v0.3.0...v0.4.0) - 2026-12-31
+
+### Added
+
+- move new Firefox tabs into their own windows on request
+- open, reopen and time Firefox windows through the extension
+- notification toasts for downloads and retries in firefox
+
+### Changed
+
+- [**breaking**] rename the panel-proxy crate to bus-contract
+
+### Documentation
+
+- clean up version numbers
+
+### Fixed
+
+- tint the screen edge shadow with the darker palette colour in every theme
+
+### Other
+
+- use old filled background style for toasts
+
 ## [0.3.0](https://codeberg.org/wvhulle/sottomano/compare/v0.2.2...v0.3.0) - 2026-12-28
 
 ### Added
