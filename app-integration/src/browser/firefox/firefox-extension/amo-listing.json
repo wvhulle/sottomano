@@ -1,8 +1,9 @@
 {
   "categories": {
     "firefox": [
-      "tabs",
-      "other"
+      "download-management",
+      "alerts-updates",
+      "tabs"
     ]
   },
   "summary": {
@@ -19,7 +20,7 @@
   },
   "is_experimental": true,
   "version": {
-    "license": "GPL-3.0-or-later",
+    "license": "GPL-3.0-only",
     "release_notes": {
       "en-US": "The changes of each version are listed in the [changelog](https://codeberg.org/wvhulle/sottomano/src/branch/main/CHANGELOG.md)."
     }
