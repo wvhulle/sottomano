@@ -276,6 +276,7 @@ pub async fn serve(
         bus_proxy,
         login_sessions,
         browser_windows: BrowserWindowsConfig::default(),
+        shell_version: env!("CARGO_PKG_VERSION"),
     };
     let panel_menu_hints = PanelMenuHints {
         events: shell_event_sender.clone(),

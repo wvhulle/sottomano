@@ -26,6 +26,7 @@ fn hovered_toast_action_highlights() {
         booting_clock(),
         ColorMode::Dark,
     );
+    session.rest();
     session.perform(&Step::HoverText("Later"));
     assert_matches_snapshot(&mut session, "toasts/action_hovered");
 }

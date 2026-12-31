@@ -154,6 +154,13 @@ impl WindowNotifications {
         let sender = sender_process(&self.bus_proxy, &self.connection, header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
         let id = self.issued_ids.replaced_or_fresh(details.replacement);
+        tracing::debug!(
+            ?id,
+            program = %notification.program,
+            replacement = ?details.replacement,
+            window = ?details.window_id_hint,
+            "toast issued"
+        );
         let icon_name = theme_icon_name(&notification.program).unwrap_or(&notification.program);
         let data = NotificationData {
             app_name: NotifyingAppName::Named(notification.program.clone()),

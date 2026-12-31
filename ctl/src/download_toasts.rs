@@ -202,6 +202,11 @@ pub async fn follow_toast_action(
     let Some(pressed_action) = DownloadToastAction::pressed(&arguments.action_key) else {
         return Ok(());
     };
+    tracing::info!(
+        ?download_id,
+        action = %arguments.action_key,
+        "download toast button pressed"
+    );
     match pressed_action {
         DownloadToastAction::Cancel => {
             write_host_frame(
@@ -239,7 +244,7 @@ pub async fn follow_toast_action(
                 return Ok(());
             };
             if let Err(open_failure) = Command::new("xdg-open").arg(saved_path).spawn() {
-                eprintln!("sottomano-browser-host: xdg-open: {open_failure}");
+                tracing::warn!(error = %open_failure, "could not start xdg-open");
             }
             Ok(())
         }

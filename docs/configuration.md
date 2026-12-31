@@ -481,7 +481,13 @@ every tab that opens beside another one into a window of its own; the bar
 applies a change to the setting without a Firefox restart. The home-manager
 option `services.sottomano.firefoxIntegration.windowPerTab.enable` sets it,
 makes links open in new windows and hides the tab bar in the Firefox profile
-named by `services.sottomano.firefoxIntegration.windowPerTab.profile`.
+named by `services.sottomano.firefoxIntegration.windowPerTab.profile`. The tab
+bar still appears in a window that holds several tabs, for example when the
+extension is not running.
+
+The preferences of the extension in `about:addons` show the versions of the
+extension, the native host and sottomano, whether they are connected and where
+new tabs open. Look there first when a feature of the extension is missing.
 
 ## Secrets
 

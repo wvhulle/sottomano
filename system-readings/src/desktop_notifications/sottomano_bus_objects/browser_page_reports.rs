@@ -27,6 +27,7 @@ pub(crate) struct BrowserPageReports {
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
     pub(crate) browser_windows: BrowserWindowsConfig,
+    pub(crate) shell_version: &'static str,
 }
 
 #[zbus::interface(name = "work.sottomano.BrowserPageReports1")]
@@ -54,6 +55,12 @@ impl BrowserPageReports {
         let Some(reporter_bus_name) = header.sender() else {
             return Err(ControlCallRefusal::CallerHasNoBusName);
         };
+        tracing::debug!(
+            %browser_pid,
+            reporter = %reporter_bus_name,
+            tab_count = tabs.len(),
+            "firefox tabs reported"
+        );
         self.events
             .send(ShellIntegrationEvent::FirefoxTabsReported {
                 browser_pid,
@@ -81,7 +88,14 @@ impl BrowserPageReports {
 
     #[zbus(property)]
     fn new_tab_placement(&self) -> NewTabPlacement {
-        self.browser_windows.new_tab_placement
+        let placement = self.browser_windows.new_tab_placement;
+        tracing::info!(?placement, "firefox read the new tab placement");
+        placement
+    }
+
+    #[zbus(property)]
+    fn shell_version(&self) -> &'static str {
+        self.shell_version
     }
 }
 
@@ -92,6 +106,7 @@ pub async fn request_browser_host_frame(
 ) -> zbus::Result<()> {
     let frame_json = serde_json::to_string(&frame)
         .map_err(|encoding_failure| zbus::Error::Failure(encoding_failure.to_string()))?;
+    tracing::debug!(%browser_pid, "firefox host frame requested");
     let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
     BrowserPageReports::host_frame_requested(&emitter, browser_pid, frame_json).await
 }
@@ -108,6 +123,10 @@ pub async fn publish_browser_windows(
     if published.browser_windows == browser_windows {
         return Ok(());
     }
+    tracing::info!(
+        placement = ?browser_windows.new_tab_placement,
+        "new tab placement changed"
+    );
     published.browser_windows = browser_windows;
     published
         .new_tab_placement_changed(reports_object.signal_emitter())
@@ -120,6 +139,7 @@ pub async fn request_browser_tab_command(
     tab_id: BrowserTabId,
     command: TabCommand,
 ) -> zbus::Result<()> {
+    tracing::debug!(%browser_pid, ?tab_id, ?command, "firefox tab command requested");
     let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
     BrowserPageReports::tab_command_requested(&emitter, browser_pid, tab_id, command).await
 }

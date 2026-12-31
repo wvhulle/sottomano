@@ -202,10 +202,59 @@ impl From<DownloadedFile> for PathBuf {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum ExtensionVersion {
+    Reported(String),
+    #[default]
+    Unreported,
+}
+
+impl From<String> for ExtensionVersion {
+    fn from(manifest_version: String) -> Self {
+        if manifest_version.is_empty() {
+            ExtensionVersion::Unreported
+        } else {
+            ExtensionVersion::Reported(manifest_version)
+        }
+    }
+}
+
+impl From<ExtensionVersion> for String {
+    fn from(extension_version: ExtensionVersion) -> Self {
+        match extension_version {
+            ExtensionVersion::Reported(manifest_version) => manifest_version,
+            ExtensionVersion::Unreported => String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExtensionTraceLevel {
+    Debug,
+    Info,
+    Warn,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum ShellVersionAnswer {
+    Answered { version: String },
+    Unanswered { reason: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ExtensionFrame {
+    Trace {
+        level: ExtensionTraceLevel,
+        event: String,
+        details: String,
+    },
     OpenPages {
+        #[serde(default)]
+        extension_version: ExtensionVersion,
         pages: serde_json::Value,
     },
     Download {
@@ -222,6 +271,10 @@ pub enum ExtensionFrame {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum HostFrame {
+    ComponentVersions {
+        host_version: String,
+        shell: ShellVersionAnswer,
+    },
     TabCommand {
         tab_id: BrowserTabId,
         command: TabCommand,
@@ -261,4 +314,7 @@ pub trait BrowserPageReports1 {
 
     #[zbus(property)]
     fn new_tab_placement(&self) -> zbus::Result<NewTabPlacement>;
+
+    #[zbus(property)]
+    fn shell_version(&self) -> zbus::Result<String>;
 }

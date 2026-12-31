@@ -19,6 +19,7 @@ pub enum BrowserHostFailure {
 
 pub enum ExtensionInput {
     Frame(ExtensionFrame),
+    Undecodable(serde_json::Error),
     Closed,
 }
 
@@ -36,7 +37,10 @@ pub async fn read_extension_input(
         .map_err(|_| BrowserHostFailure::OversizedFrame(frame_length))?;
     let mut frame_bytes = vec![0; frame_size];
     input.read_exact(&mut frame_bytes).await?;
-    Ok(ExtensionInput::Frame(serde_json::from_slice(&frame_bytes)?))
+    Ok(match serde_json::from_slice(&frame_bytes) {
+        Ok(frame) => ExtensionInput::Frame(frame),
+        Err(decoding_failure) => ExtensionInput::Undecodable(decoding_failure),
+    })
 }
 
 pub async fn write_host_frame(
@@ -67,23 +71,71 @@ mod tests {
     use bytesize::ByteSize;
     use sottomano_bus_contract::browser_page_reports::{
         BrowserDownloadId, BrowserTabId, BrowserWindowId, DownloadCommand, DownloadOrigin,
-        DownloadStage, DownloadedFile, NewTabPlacement, NewWindowContext, NewWindowPage,
-        TabCommand,
+        DownloadStage, DownloadedFile, ExtensionVersion, NewTabPlacement, NewWindowContext,
+        NewWindowPage, ShellVersionAnswer, TabCommand,
     };
 
     use super::*;
 
     #[tokio::test]
-    async fn open_pages_frame_forwards_its_tabs_unparsed() {
-        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues"}]}"#;
-        let frame_bytes = framed(json_text);
-        let ExtensionInput::Frame(ExtensionFrame::OpenPages { pages }) =
-            read_extension_input(&mut frame_bytes.as_slice())
-                .await
-                .unwrap()
+    async fn an_unknown_frame_kind_leaves_the_next_frame_readable() {
+        let mut frame_bytes = framed(r#"{"kind":"from-a-newer-extension"}"#);
+        frame_bytes.extend(framed(
+            r#"{"kind":"open-pages","extension_version":"0.3.0","pages":[]}"#,
+        ));
+        let mut input = frame_bytes.as_slice();
+        assert!(matches!(
+            read_extension_input(&mut input).await.unwrap(),
+            ExtensionInput::Undecodable(_)
+        ));
+        let ExtensionInput::Frame(ExtensionFrame::OpenPages {
+            extension_version, ..
+        }) = read_extension_input(&mut input).await.unwrap()
         else {
             panic!("expected an open-pages frame");
         };
+        assert_eq!(
+            extension_version,
+            ExtensionVersion::Reported("0.3.0".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn component_versions_frame_names_the_shell_answer() {
+        let mut written = Vec::new();
+        write_host_frame(
+            &mut written,
+            &HostFrame::ComponentVersions {
+                host_version: "0.3.0".to_owned(),
+                shell: ShellVersionAnswer::Answered {
+                    version: "0.3.0".to_owned(),
+                },
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            written,
+            framed(
+                r#"{"kind":"component-versions","host_version":"0.3.0","shell":{"state":"answered","version":"0.3.0"}}"#
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn open_pages_frame_forwards_its_tabs_unparsed() {
+        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues"}]}"#;
+        let frame_bytes = framed(json_text);
+        let ExtensionInput::Frame(ExtensionFrame::OpenPages {
+            extension_version,
+            pages,
+        }) = read_extension_input(&mut frame_bytes.as_slice())
+            .await
+            .unwrap()
+        else {
+            panic!("expected an open-pages frame");
+        };
+        assert_eq!(extension_version, ExtensionVersion::Unreported);
         assert_eq!(
             pages.to_string(),
             r#"[{"tab_id":7,"window_title":"Issues"}]"#

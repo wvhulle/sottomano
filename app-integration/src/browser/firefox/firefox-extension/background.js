@@ -1,4 +1,3 @@
-const NATIVE_HOST_NAME = "work.sottomano.browser_pages";
 const DOWNLOAD_PROGRESS_INTERVAL_MILLISECONDS = 1000;
 const WINDOW_MARKER_FRAME = "\u2063";
 const WINDOW_MARKER_DIGITS = ["\u200B", "\u200C", "\u200D", "\u2060"];
@@ -15,7 +14,6 @@ const REPORTED_TAB_PROPERTIES = [
   "isArticle",
 ];
 
-let nativePort = null;
 let lastReportedPages = null;
 let downloadProgressTimer = null;
 const downloadWindows = new Map();
@@ -26,11 +24,15 @@ let newTabPlacement = "same-window";
 
 function followHostFrame(hostFrame) {
   switch (hostFrame.kind) {
+    case "component-versions":
+      adoptComponentVersions(hostFrame);
+      break;
     case "tab-command":
       followTabCommand(hostFrame);
       break;
     case "new-tab-placement":
       newTabPlacement = hostFrame.placement;
+      traceEvent("info", "new tab placement adopted", { placement: newTabPlacement });
       break;
     case "open-window":
       openWindow(hostFrame);
@@ -58,13 +60,13 @@ async function openWindow(hostFrame) {
         windowDetails.cookieStoreId = originTab.cookieStoreId;
       }
     } catch (originFailure) {
-      console.warn("sottomano found no tab to open a window like", originFailure);
+      traceEvent("warn", "found no tab to open a window like", { failure: String(originFailure) });
     }
   }
   try {
     await browser.windows.create(windowDetails);
   } catch (openFailure) {
-    console.warn("sottomano could not open a window", openFailure);
+    traceEvent("warn", "could not open a window", { failure: String(openFailure) });
   }
 }
 
@@ -72,14 +74,14 @@ async function reopenClosedWindow() {
   try {
     await browser.sessions.restore();
   } catch (restoreFailure) {
-    console.warn("sottomano could not reopen a closed window", restoreFailure);
+    traceEvent("warn", "could not reopen a closed window", { failure: String(restoreFailure) });
   }
 }
 
 async function retryDownload(downloadId) {
   const [failedDownload] = await browser.downloads.search({ id: downloadId });
   if (failedDownload === undefined) {
-    console.warn("sottomano found no download to retry", downloadId);
+    traceEvent("warn", "found no download to retry", { downloadId });
     return;
   }
   const sourceWindowId = await downloadingWindowId(failedDownload);
@@ -123,7 +125,11 @@ async function followDownloadCommand(hostFrame) {
         break;
     }
   } catch (commandFailure) {
-    console.warn("sottomano could not", hostFrame.command, "download", hostFrame.download_id, commandFailure);
+    traceEvent("warn", "download command failed", {
+      command: hostFrame.command,
+      downloadId: hostFrame.download_id,
+      failure: String(commandFailure),
+    });
   }
 }
 
@@ -141,24 +147,9 @@ function followTabCommand(hostFrame) {
   }
 }
 
-function connectedNativePort() {
-  if (nativePort !== null) {
-    return nativePort;
-  }
-  const connectingPort = browser.runtime.connectNative(NATIVE_HOST_NAME);
-  connectingPort.onMessage.addListener(followHostFrame);
-  connectingPort.onDisconnect.addListener((disconnectedPort) => {
-    if (disconnectedPort.error) {
-      console.warn("sottomano native host disconnected:", disconnectedPort.error.message);
-    }
-    if (nativePort === disconnectedPort) {
-      nativePort = null;
-      lastReportedPages = null;
-      newTabPlacement = "same-window";
-    }
-  });
-  nativePort = connectingPort;
-  return connectingPort;
+function forgetHostState() {
+  lastReportedPages = null;
+  newTabPlacement = "same-window";
 }
 
 function windowMarker(windowId) {
@@ -175,17 +166,13 @@ async function markWindow(windowId) {
   try {
     await browser.windows.update(windowId, { titlePreface: windowMarker(windowId) });
   } catch (markFailure) {
-    console.warn("sottomano could not mark window", windowId, markFailure);
+    traceEvent("warn", "could not mark a window", { windowId, failure: String(markFailure) });
   }
 }
 
 async function markOpenWindows() {
   const openWindows = await browser.windows.getAll();
   await Promise.all(openWindows.map((openWindow) => markWindow(openWindow.id)));
-}
-
-function sendFrame(extensionFrame) {
-  connectedNativePort().postMessage(extensionFrame);
 }
 
 function pageHost(pageUrl) {
@@ -278,6 +265,9 @@ function sendDownloadFrame(reportedDownload, windowId, stage) {
 }
 
 function sendRunningDownloads(runningDownloads) {
+  if (!hostReportsVersions()) {
+    return;
+  }
   runningDownloads.forEach((runningDownload) => {
     const windowId = downloadWindows.get(runningDownload.id);
     if (windowId === undefined) {
@@ -313,6 +303,7 @@ async function reportOpenPages() {
   const zoomPercents = await Promise.all(activeTabs.map((activeTab) => zoomPercent(activeTab.id)));
   const openPagesFrame = {
     kind: "open-pages",
+    extension_version: EXTENSION_VERSION,
     pages: activeTabs.map((activeTab, tabIndex) => {
       const pageDownloads = windowDownloads.get(activeTab.windowId) ?? emptyWindowDownloads();
       return {
@@ -393,22 +384,35 @@ async function reportDownloadChange(downloadDelta) {
     if (!changedDownload.paused) {
       downloadWindows.delete(changedDownload.id);
     }
-    sendDownloadFrame(changedDownload, windowId, endedStage(changedDownload));
+    const stage = endedStage(changedDownload);
+    traceEvent("info", "download ended", { downloadId: changedDownload.id, windowId, stage });
+    if (stage !== "cancelled" || hostReportsVersions()) {
+      sendDownloadFrame(changedDownload, windowId, stage);
+    }
   }
   requestPageReport();
 }
 
 async function moveTabToOwnWindow(createdTab) {
+  const tabPlace = { tabId: createdTab.id, windowId: createdTab.windowId };
   if (newTabPlacement !== "own-window") {
+    traceEvent("debug", "new tab stays in its window", { ...tabPlace, placement: newTabPlacement });
     return;
   }
   try {
     const windowTabs = await browser.tabs.query({ windowId: createdTab.windowId });
     if (windowTabs.length > 1) {
-      await browser.windows.create({ tabId: createdTab.id });
+      const ownWindow = await browser.windows.create({ tabId: createdTab.id });
+      traceEvent("info", "new tab moved to its own window", {
+        ...tabPlace,
+        ownWindowId: ownWindow.id,
+      });
     }
   } catch (moveFailure) {
-    console.warn("sottomano could not move tab", createdTab.id, "to its own window", moveFailure);
+    traceEvent("warn", "could not move a new tab to its own window", {
+      ...tabPlace,
+      failure: String(moveFailure),
+    });
   }
 }
 
@@ -438,6 +442,7 @@ async function reportDownloadStart(createdDownload) {
   if (!downloadWindows.has(createdDownload.id)) {
     downloadWindows.set(createdDownload.id, windowId);
   }
+  traceEvent("info", "download started", { downloadId: createdDownload.id, windowId });
   requestPageReport();
 }
 

@@ -1,4 +1,6 @@
-#TabsToolbar { visibility: collapse !important; }
+#TabsToolbar:not(:has(.tabbrowser-tab:not([selected], [hidden], [closing]))) {
+  visibility: collapse !important;
+}
 
 #new-tab-button { display: none !important; }
 #tabs-newtab-button { display: none !important; }

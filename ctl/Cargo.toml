@@ -29,4 +29,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "process", "signal", "io-std", "io-util"] }
 rustix = { workspace = true, features = ["process"] }
+tracing.workspace = true
+tracing-journald = "0.3.2"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 zbus.workspace = true

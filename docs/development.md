@@ -78,6 +78,22 @@ SOTTOMANO_TRACE_FILTER=error,sottomano=trace,sottomano_menus=debug \
   cargo r
 ```
 
+## Following the Firefox extension
+
+The native host logs to the user journal, together with the events the
+extension sends it. The shell logs its side of the exchange:
+
+```sh
+journalctl --user -t sottomano-browser-host -o verbose -f
+RUST_LOG=sottomano_browser_host=debug firefox
+RUST_LOG=sottomano_system_readings::desktop_notifications=debug cargo r
+```
+
+The host inherits `RUST_LOG` from Firefox. `-o verbose` shows the fields of
+each event, such as `EVENT` and `DETAILS` of an extension event. The extension
+also logs to its own console, under Inspect in
+`about:debugging#/runtime/this-firefox`.
+
 ## CI
 
 Woodpecker CI (`.woodpecker/`) builds the flake `checks` on pull requests and
@@ -117,7 +133,10 @@ flowchart LR
 The Firefox extension in
 `app-integration/src/browser/firefox/firefox-extension/` takes the workspace
 version from `Cargo.toml`: its `manifest.json` has no `version`, and the
-`firefox-extension` and `firefox-extension-source` packages add it. The release
+`firefox-extension` and `firefox-extension-source` packages add it. The
+`firefox-extension` package appends a build number from the flake's timestamp,
+because Firefox does not replace an extension installed by policy with one of
+an equal or lower version. The release
 pipeline submits the extension to addons.mozilla.org as a listed version when
 it tags a release and that directory changed since the previous release tag.
 `amo-listing.json` in the same directory holds the listing metadata, and the

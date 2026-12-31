@@ -264,6 +264,7 @@ async fn browser_page_reports_refuse_undecodable_tabs() {
         browser_windows: BrowserWindowsConfig {
             new_tab_placement: NewTabPlacement::OwnWindow,
         },
+        shell_version: "1.2.3",
     };
     peer.serve(BROWSER_PAGE_REPORTS_PATH, reports_object).await;
     let page_reports = BrowserPageReports1Proxy::builder(&peer.client)
@@ -275,6 +276,7 @@ async fn browser_page_reports_refuse_undecodable_tabs() {
         page_reports.new_tab_placement().await,
         Ok(NewTabPlacement::OwnWindow)
     );
+    assert_eq!(page_reports.shell_version().await, Ok("1.2.3".to_owned()));
     assert_eq!(
         page_reports.report_open_tabs("not json").await,
         Err(ControlCallRefusal::TabsUndecodable)

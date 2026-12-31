@@ -1,3 +1,4 @@
+{ self, ... }:
 {
   perSystem =
     { config, pkgs, ... }:
@@ -37,15 +38,19 @@
 
       workspaceVersion = (lib.importTOML ../../Cargo.toml).workspace.package.version;
 
-      firefox-extension-source =
-        pkgs.runCommand "sottomano-browser-pages-source" { nativeBuildInputs = [ pkgs.jq ]; }
-          ''
-            mkdir $out
-            cp --recursive ${../../app-integration/src/browser/firefox/firefox-extension/icons} $out/icons
-            cp ${../../app-integration/src/browser/firefox/firefox-extension/background.js} $out/background.js
-            jq --arg version ${workspaceVersion} '.version = $version' \
-              ${../../app-integration/src/browser/firefox/firefox-extension/manifest.json} > $out/manifest.json
-          '';
+      flakeRevisionMinute = toString (self.lastModified / 60);
+
+      versionedExtensionSource =
+        extensionVersion:
+        pkgs.runCommand "sottomano-browser-pages-source" { nativeBuildInputs = [ pkgs.jq ]; } ''
+          mkdir $out
+          cp --recursive ${../../app-integration/src/browser/firefox/firefox-extension/icons} $out/icons
+          cp ${../../app-integration/src/browser/firefox/firefox-extension}/*.{js,html,css} $out/
+          jq --arg version ${extensionVersion} '.version = $version' \
+            ${../../app-integration/src/browser/firefox/firefox-extension/manifest.json} > $out/manifest.json
+        '';
+
+      firefox-extension-source = versionedExtensionSource workspaceVersion;
 
       firefoxWithBrowserHost = pkgs.firefox.override { nativeMessagingHosts = [ sottomanoctl ]; };
 
@@ -71,7 +76,8 @@
           pkgs.runCommand "sottomano-browser-pages.xpi" { nativeBuildInputs = [ pkgs.web-ext ]; }
             ''
               HOME=$TMPDIR web-ext build --no-config-discovery \
-                --source-dir ${firefox-extension-source} --artifacts-dir $TMPDIR/artifacts \
+                --source-dir ${versionedExtensionSource "${workspaceVersion}.${flakeRevisionMinute}"} \
+                --artifacts-dir $TMPDIR/artifacts \
                 --filename sottomano-browser-pages.xpi
               cp $TMPDIR/artifacts/sottomano-browser-pages.xpi $out
             '';

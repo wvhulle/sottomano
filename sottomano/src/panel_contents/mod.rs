@@ -60,14 +60,7 @@ impl PanelContents {
                     .shared_state
                     .shell_settings
                     .screen_edge
-                    .edge_shadow_look(
-                        &config.theme.palette,
-                        self.panel_menus
-                            .shared_state
-                            .shell_settings
-                            .panels
-                            .theme_contrast,
-                    ),
+                    .edge_shadow_look(&config.theme.palette),
                 compositor,
                 || session_focus.heat_level_borders(config),
                 |window| session_focus.window_heat(window, config, clock),

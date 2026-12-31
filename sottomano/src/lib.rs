@@ -48,7 +48,8 @@ const DEFAULT_LOG_DIRECTIVES: &str =
     "error,sottomano=warn,sottomano_panel_menus=warn,sottomano_panel_nodes=warn,\
      sottomano_top_start_zone=warn,sottomano_top_center_zone=warn,sottomano_top_end_zone=warn,\
      sottomano_bottom_start_zone=warn,sottomano_bottom_end_zone=warn,\
-     sottomano_system_readings=warn,exwlshellev=warn,iced_exwlshell=warn";
+     sottomano_system_readings=warn,exwlshellev=warn,iced_exwlshell=warn,\
+     sottomano_system_readings::desktop_notifications::sottomano_bus_objects::browser_page_reports=info";
 
 const TRACE_FILE_VARIABLE: &str = "SOTTOMANO_TRACE_FILE";
 
