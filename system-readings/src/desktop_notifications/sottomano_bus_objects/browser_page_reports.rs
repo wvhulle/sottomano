@@ -95,6 +95,10 @@ impl BrowserPageReports {
 
     #[zbus(property)]
     fn shell_version(&self) -> &'static str {
+        tracing::debug!(
+            version = self.shell_version,
+            "firefox read the shell version"
+        );
         self.shell_version
     }
 }
