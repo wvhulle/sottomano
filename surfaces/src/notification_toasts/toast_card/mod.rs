@@ -22,6 +22,10 @@ use uom::si::{f64::Ratio, ratio::ratio};
 use self::toast_card_icons::{CardImage, icon_slot, preview_widget};
 use super::{Notification, toast_card_backdrop::ToastCardBackdrop, toast_lifecycle::ToastKind};
 use crate::{
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::PointerPresence,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     localized_text::localized_durations::relative_moment_text,
@@ -32,30 +36,12 @@ use crate::{
     shell_theme::themed_text::{panel_text, resolved_font_faces, resolved_text_face},
 };
 
-#[derive(Debug, Clone, Copy)]
-struct FamilyShades {
-    base: Pair,
-    strong: Pair,
-}
-
-fn family_shades(palette: &Extended, severity: Severity) -> FamilyShades {
+fn severity_color(palette: &Extended, severity: Severity) -> Color {
     match severity {
-        Severity::Quiet => FamilyShades {
-            base: palette.secondary.base,
-            strong: palette.secondary.strong,
-        },
-        Severity::Normal => FamilyShades {
-            base: palette.primary.base,
-            strong: palette.primary.strong,
-        },
-        Severity::Warning => FamilyShades {
-            base: palette.warning.base,
-            strong: palette.warning.strong,
-        },
-        Severity::Critical => FamilyShades {
-            base: palette.danger.base,
-            strong: palette.danger.strong,
-        },
+        Severity::Quiet => palette.secondary.base.color,
+        Severity::Normal => palette.primary.base.color,
+        Severity::Warning => palette.warning.base.color,
+        Severity::Critical => palette.danger.base.color,
     }
 }
 
@@ -175,23 +161,33 @@ impl<Routed> ToastCard<'_, Routed> {
         }
     }
 
+    fn outline_color(&self, pointer_presence: PointerPresence) -> Color {
+        let palette = &self.extended_palette;
+        match self.notif.data.severity {
+            Severity::Critical => match pointer_presence {
+                PointerPresence::PointedAt => palette.danger.strong.color,
+                PointerPresence::NotPointedAt => palette.danger.base.color,
+            },
+            Severity::Quiet | Severity::Normal | Severity::Warning => match pointer_presence {
+                PointerPresence::PointedAt => palette.background.stronger.color,
+                PointerPresence::NotPointedAt => palette.background.strong.color,
+            },
+        }
+    }
+
     fn style(&self, pointer_presence: PointerPresence) -> container::Style {
         let surface = self.card_surface(pointer_presence);
-        let severity = family_shades(&self.extended_palette, self.notif.data.severity);
         let opacity = match pointer_presence {
             PointerPresence::PointedAt => 1.0,
             PointerPresence::NotPointedAt => self.notification_appearance.frame.opacity,
-        };
-        let outline = match pointer_presence {
-            PointerPresence::PointedAt => severity.strong.color,
-            PointerPresence::NotPointedAt => severity.base.color,
         };
         let shadow = self.notification_appearance.frame.lifted_drop_shadow();
         container::Style::default()
             .background(surface.color.scale_alpha(opacity * self.reveal))
             .border(
                 thin_outline(
-                    outline.scale_alpha(self.reveal),
+                    self.outline_color(pointer_presence)
+                        .scale_alpha(self.reveal),
                     self.config.theme.line_widths.outlines_and_dividers,
                 )
                 .rounded(self.notification_appearance.frame.corner_radius_px),
@@ -219,64 +215,54 @@ impl<Routed> ToastCard<'_, Routed> {
         .into()
     }
 
-    fn column<'view>(&self, text: Color) -> Column<'view, NotificationMessage> {
-        let data = &self.notif.data;
+    fn header_row<'view>(&self, text: Color) -> Row<'view, NotificationMessage> {
         let font = &self.config.theme.font;
-
-        let action_buttons = self.action_buttons();
-        let has_actions = !action_buttons.is_empty();
-        let now = self.now;
-        let has_body = data.body != NotificationBody::Bodiless;
         let started = match &self.notif.kind {
             ToastKind::Event { at, .. } => *at,
             ToastKind::Ongoing { since, .. } => *since,
         };
-        let reltime = relative_moment_text(
-            DateTime::<Utc>::from(started),
-            DateTime::from(now),
-            self.config.calendar.locale,
-        );
-        let reltime_span = || {
-            panel_text(font, reltime.clone())
+        let small_text = |content: String| {
+            panel_text(font, content)
                 .size(font.small_text_size_px)
                 .font(resolved_font_faces(font).regular)
                 .color(text)
         };
-
-        let mut title = Row::new()
-            .spacing(self.config.theme.spacing.group_gap)
+        let dot_color = severity_color(&self.extended_palette, self.notif.data.severity)
+            .scale_alpha(self.reveal);
+        let mut header = Row::new()
+            .spacing(self.config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
+            .push(
+                IconGlyph::from(Phosphor::Circle(Weight::Fill))
+                    .view(font.small_text_size_px, move |_| dot_color),
+            );
+        if let NotifyingAppName::Named(app_name) = &self.notif.data.app_name {
+            header = header.push(small_text(app_name.clone()));
+        }
+        header
+            .push(space::horizontal())
+            .push(small_text(relative_moment_text(
+                DateTime::<Utc>::from(started),
+                DateTime::from(self.now),
+                self.config.calendar.locale,
+            )))
+    }
+
+    fn column<'view>(&self, text: Color) -> Column<'view, NotificationMessage> {
+        let data = &self.notif.data;
+        let font = &self.config.theme.font;
+
+        let mut column = Column::new()
+            .spacing(self.config.theme.spacing.item_gap)
+            .push(self.header_row(text))
             .push(
                 panel_text(font, data.summary.clone())
                     .color(text)
                     .font(resolved_font_faces(font).bold)
                     .width(Length::Fill),
             );
-        if let NotifyingAppName::Named(app_name) = &data.app_name {
-            title = title.push(
-                panel_text(font, app_name.clone())
-                    .size(font.small_text_size_px)
-                    .font(resolved_font_faces(font).regular)
-                    .color(text),
-            );
-        }
-        if !has_actions && !has_body {
-            title = title.push(reltime_span());
-        }
-
-        let mut column = Column::new()
-            .spacing(self.config.theme.spacing.item_gap)
-            .push(title);
         if let NotificationBody::Text(body) = &data.body {
-            let body = Row::new()
-                .spacing(self.config.theme.spacing.group_gap)
-                .align_y(Alignment::End)
-                .push(self.body(body));
-            column = column.push(if has_actions {
-                body
-            } else {
-                body.push(reltime_span())
-            });
+            column = column.push(self.body(body));
         }
         if let CardImage::Preview { icon, .. } = &self.notif.icons.image {
             column = column.push(preview_widget(
@@ -291,9 +277,7 @@ impl<Routed> ToastCard<'_, Routed> {
         if let NotificationProgress::Measured(progress) = data.progress {
             column = column.push(progress_widget(
                 progress,
-                family_shades(&self.extended_palette, self.notif.data.severity)
-                    .base
-                    .color,
+                severity_color(&self.extended_palette, data.severity),
                 self.extended_palette.background.strong.color,
                 self.config.theme.line_widths.sliders_progress_and_markers,
             ));
@@ -305,13 +289,13 @@ impl<Routed> ToastCard<'_, Routed> {
         {
             column = column.push(self.reply_row(placeholder, submit.clone()));
         }
-        if has_actions {
-            let actions = Row::with_children(action_buttons)
-                .push(space::horizontal())
-                .push(reltime_span())
-                .spacing(self.config.theme.spacing.item_gap)
-                .align_y(Alignment::Center);
-            column = column.push(actions);
+        let action_buttons = self.action_buttons();
+        if !action_buttons.is_empty() {
+            column = column.push(
+                Row::with_children(action_buttons)
+                    .spacing(self.config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center),
+            );
         }
         column
     }

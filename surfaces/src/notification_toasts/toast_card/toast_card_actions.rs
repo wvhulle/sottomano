@@ -1,6 +1,6 @@
 use corredo::theming::thin_outline;
 use iced::{
-    Alignment, Border, Element, Length,
+    Alignment, Element, Length, border,
     widget::{Row, button, mouse_area, text_input},
 };
 use sottomano_system_readings::desktop_notifications::notification_data::ActionButtonTone;
@@ -214,14 +214,16 @@ impl<Routed> ToastCard<'_, Routed> {
         tone: ActionButtonTone,
     ) -> Element<'view, NotificationMessage> {
         let font = &self.config.theme.font;
-        let frame = self.panel_appearance.frame;
-        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
-        let label_color = match tone {
-            ActionButtonTone::Plain => self.extended_palette.primary.base.color,
-            ActionButtonTone::Affirmative => self.extended_palette.success.base.color,
-            ActionButtonTone::Cautious => self.extended_palette.warning.base.color,
-            ActionButtonTone::Destructive => self.extended_palette.danger.base.color,
+        let corner_radius = self.panel_appearance.frame.corner_radius();
+        let palette = &self.extended_palette;
+        let (resting_fill, pointed_fill) = match tone {
+            ActionButtonTone::Affirmative => (palette.success.base, palette.success.strong),
+            ActionButtonTone::Destructive => (palette.danger.base, palette.danger.strong),
+            ActionButtonTone::Plain | ActionButtonTone::Cautious => {
+                (palette.background.base, palette.background.strong)
+            }
         };
+        let label_color = resting_fill.text;
         let label_text = |label: String| {
             panel_text(font, label)
                 .color(label_color)
@@ -243,22 +245,15 @@ impl<Routed> ToastCard<'_, Routed> {
                 0.0,
                 self.config.theme.spacing.item_gap + self.panel_appearance.frame_corner_inset(),
             ])
-            .style(move |theme, status| {
-                let resting_outline = frame.outline_border(theme, outline_width);
-                let outline = match status {
-                    button::Status::Hovered | button::Status::Pressed => Border {
-                        color: label_color,
-                        ..resting_outline
-                    },
-                    button::Status::Active | button::Status::Disabled => resting_outline,
+            .style(move |_, status| {
+                let fill = match status {
+                    button::Status::Hovered | button::Status::Pressed => pointed_fill,
+                    button::Status::Active | button::Status::Disabled => resting_fill,
                 };
                 button::Style {
-                    background: Some(frame.fill_color(theme).into()),
+                    background: Some(fill.color.into()),
                     text_color: label_color,
-                    border: Border {
-                        radius: frame.corner_radius(),
-                        ..outline
-                    },
+                    border: border::rounded(corner_radius),
                     ..button::Style::default()
                 }
             })
