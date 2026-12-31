@@ -306,7 +306,7 @@ fn floating_glass_looks() -> SchemeLooks {
                 .outline_tracing(OutlineTracing::Drawn),
             framing: PanelFraming {
                 group_framing: PanelGroupFraming::Disconnected,
-                float_offset_px: 12.0,
+                float_offset_px: 8.0,
             },
             contrast: base.panels.contrast,
         },
