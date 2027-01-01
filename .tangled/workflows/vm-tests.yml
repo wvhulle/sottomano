@@ -24,9 +24,9 @@ environment:
     extra-system-features = kvm nixos-test
     max-jobs = 1
   VM_TEST_INPUTS: >-
-    .#checks.x86_64-linux.vm-niri.inputDerivation
-    .#checks.x86_64-linux.vm-sway.inputDerivation
-    .#checks.x86_64-linux.vm-hyprland.inputDerivation
+    .#legacyPackages.x86_64-linux.vm-test-inputs.niri
+    .#legacyPackages.x86_64-linux.vm-test-inputs.sway
+    .#legacyPackages.x86_64-linux.vm-test-inputs.hyprland
 
 steps:
   - name: KVM is available

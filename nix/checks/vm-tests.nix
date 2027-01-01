@@ -66,6 +66,13 @@ in
         hibernate-delay-unit = hibernateDelayUnitTest;
       };
 
+      legacyPackages.vm-test-inputs = lib.mapAttrs (
+        compositor: scenarioTests:
+        pkgs.linkFarmFromDrvs "sottomano-vm-test-inputs-${compositor}" (
+          map (scenarioTest: scenarioTest.driver) (lib.attrValues scenarioTests)
+        )
+      ) scenarioTestsByCompositor;
+
       checks = {
         vm-hibernate-delay-unit = hibernateDelayUnitTest;
       }
