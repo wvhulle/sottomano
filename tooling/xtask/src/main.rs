@@ -5,12 +5,17 @@ use sottomano_toml_config::default_config_toml;
 use toml::ser;
 
 use crate::{
+    continuous_integration::{
+        CachedInstallables, CommitRangeBase, ContinuousIntegrationError, build_and_cache,
+        check_commit_messages,
+    },
     documentation_site::{
         DocumentationSiteError, DocumentationSiteSources, build_documentation_site,
     },
     icon_set_fetching::{IconSetFetchError, fetch_icon_sets},
 };
 
+mod continuous_integration;
 mod documentation_site;
 mod icon_set_fetching;
 
@@ -45,6 +50,13 @@ enum MaintenanceTask {
                  its links."
     )]
     DocumentationSite(DocumentationSiteSources),
+    #[command(
+        about = "Build flake installables and push them to the binary cache when Cachix \
+                 credentials are set."
+    )]
+    BuildAndCache(CachedInstallables),
+    #[command(about = "Check that the commits since a base branch follow the commit convention.")]
+    CheckCommitMessages(CommitRangeBase),
 }
 
 struct GeneratedSection {
@@ -129,6 +141,8 @@ enum XtaskFailure {
     IconSets(#[from] IconSetFetchError),
     #[error("{0}")]
     DocumentationSite(#[from] DocumentationSiteError),
+    #[error("{0}")]
+    ContinuousIntegration(#[from] ContinuousIntegrationError),
 }
 
 fn fenced_default_config() -> Result<String, ser::Error> {
@@ -176,6 +190,14 @@ fn main() -> Result<ExitCode, XtaskFailure> {
         }
         MaintenanceTask::DocumentationSite(site_sources) => {
             build_documentation_site(&site_sources)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        MaintenanceTask::BuildAndCache(cached_installables) => {
+            build_and_cache(&cached_installables)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        MaintenanceTask::CheckCommitMessages(commit_range_base) => {
+            check_commit_messages(&commit_range_base)?;
             Ok(ExitCode::SUCCESS)
         }
     }

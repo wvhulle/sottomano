@@ -8,12 +8,26 @@ image: nixos
 clone:
   depth: 100
 
+substituters:
+  https://cache.nixos.org: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+  https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
+  https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
+
+environment:
+  XDG_CACHE_HOME: /workspace/cache
+
+cache:
+  - key: nix-git-checkouts
+    hash:
+      - flake.lock
+      - Cargo.lock
+    fallback: true
+    paths:
+      - /workspace/cache/nix
+
 steps:
-  - name: Fetch convco
-    command: nix build --no-link --inputs-from . nixpkgs#convco
+  - name: Fetch xtask
+    command: nix run --quiet .#xtask -- build-and-cache .#xtask
 
   - name: Commit messages follow the convention
-    command: |
-      git fetch --quiet --depth=100 origin "$TANGLED_PR_TARGET_BRANCH"
-      nix shell --inputs-from . nixpkgs#convco --command \
-        convco check "$(git merge-base FETCH_HEAD HEAD)..HEAD"
+    command: nix run --quiet .#xtask -- check-commit-messages "$TANGLED_PR_TARGET_BRANCH"

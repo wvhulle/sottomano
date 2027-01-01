@@ -10,7 +10,6 @@ when:
       - nix/**
       - vm-tests/**
       - .tangled/workflows/vm-niri.yml
-      - .tangled/fetch-and-cache-build-inputs.sh
   - event: manual
 
 engine: microvm
@@ -22,22 +21,32 @@ substituters:
   https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
 
 environment:
+  XDG_CACHE_HOME: /workspace/cache
   NIX_CONFIG: |
     extra-system-features = kvm nixos-test
     max-jobs = 1
+
+cache:
+  - key: nix-git-checkouts
+    hash:
+      - flake.lock
+      - Cargo.lock
+    fallback: true
+    paths:
+      - /workspace/cache/nix
 
 steps:
   - name: KVM is available
     command: test -r /dev/kvm -a -w /dev/kvm
 
   - name: Build sottomano
-    command: bash .tangled/fetch-and-cache-build-inputs.sh .#sottomano
+    command: nix run --quiet .#xtask -- build-and-cache .#xtask .#sottomano
 
   - name: Build the test VM
-    command: bash .tangled/fetch-and-cache-build-inputs.sh .#legacyPackages.x86_64-linux.vm-test-inputs.niri
+    command: nix run --quiet .#xtask -- build-and-cache .#legacyPackages.x86_64-linux.vm-test-inputs.niri
 
   - name: Styling rules
-    command: nix build --quiet --no-link --print-build-logs .#legacyPackages.x86_64-linux.vm-tests.niri.styling-rules
+    command: nix run --quiet .#xtask -- build-and-cache .#legacyPackages.x86_64-linux.vm-tests.niri.styling-rules
 
   - name: Workspace follow
-    command: nix build --quiet --no-link --print-build-logs .#legacyPackages.x86_64-linux.vm-tests.niri.workspace-follow
+    command: nix run --quiet .#xtask -- build-and-cache .#legacyPackages.x86_64-linux.vm-tests.niri.workspace-follow

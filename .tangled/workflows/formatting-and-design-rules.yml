@@ -11,9 +11,21 @@ substituters:
   https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
   https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
 
+environment:
+  XDG_CACHE_HOME: /workspace/cache
+
+cache:
+  - key: nix-git-checkouts
+    hash:
+      - flake.lock
+      - Cargo.lock
+    fallback: true
+    paths:
+      - /workspace/cache/nix
+
 steps:
   - name: Fetch inputs
-    command: bash .tangled/fetch-and-cache-build-inputs.sh .#checks.x86_64-linux.pre-commit.inputDerivation
+    command: nix run --quiet .#xtask -- build-and-cache .#xtask .#checks.x86_64-linux.pre-commit.inputDerivation
 
   - name: Formatting and design rules
-    command: nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.pre-commit
+    command: nix run --quiet .#xtask -- build-and-cache .#checks.x86_64-linux.pre-commit

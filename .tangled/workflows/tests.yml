@@ -9,7 +9,6 @@ when:
       - flake.lock
       - nix/**
       - .tangled/workflows/tests.yml
-      - .tangled/fetch-and-cache-build-inputs.sh
   - event: manual
 
 engine: microvm
@@ -20,12 +19,24 @@ substituters:
   https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
   https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
 
+environment:
+  XDG_CACHE_HOME: /workspace/cache
+
+cache:
+  - key: nix-git-checkouts
+    hash:
+      - flake.lock
+      - Cargo.lock
+    fallback: true
+    paths:
+      - /workspace/cache/nix
+
 steps:
   - name: Build cargo dependencies
-    command: bash .tangled/fetch-and-cache-build-inputs.sh .#cargo-dependencies
+    command: nix run --quiet .#xtask -- build-and-cache .#xtask .#cargo-dependencies
 
   - name: Fetch remaining inputs
-    command: bash .tangled/fetch-and-cache-build-inputs.sh .#checks.x86_64-linux.cargo-test.inputDerivation
+    command: nix run --quiet .#xtask -- build-and-cache .#checks.x86_64-linux.cargo-test.inputDerivation
 
   - name: Tests
-    command: nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.cargo-test
+    command: nix run --quiet .#xtask -- build-and-cache .#checks.x86_64-linux.cargo-test
