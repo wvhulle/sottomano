@@ -1,0 +1,19 @@
+when:
+  - event: pull_request
+    branch: main
+
+engine: microvm
+image: nixos
+
+clone:
+  depth: 100
+
+steps:
+  - name: Fetch convco
+    command: nix build --no-link --inputs-from . nixpkgs#convco
+
+  - name: Commit messages follow the convention
+    command: |
+      git fetch --quiet --depth=100 origin "$TANGLED_PR_TARGET_BRANCH"
+      nix shell --inputs-from . nixpkgs#convco --command \
+        convco check "$(git merge-base FETCH_HEAD HEAD)..HEAD"

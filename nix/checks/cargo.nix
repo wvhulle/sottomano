@@ -51,6 +51,19 @@ in
             cargoClippyExtraArgs = "--all-targets";
           }
         );
+        config-docs-current = craneLib.mkCargoDerivation (
+          workspaceArgs
+          // {
+            pname = "sottomano-config-docs-current";
+            cargoArtifacts = workspaceArtifacts;
+            doInstallCargoArtifacts = false;
+            preBuild = ''
+              cp ${../../docs/configuration.md} docs/configuration.md
+            '';
+            buildPhaseCargoCommand = "cargoWithProfile run --locked --package xtask -- update-config-docs --check";
+            installPhaseCommand = "mkdir -p $out";
+          }
+        );
       }
       // pkgs.lib.listToAttrs (map clippyForCompositor supportedCompositors);
     };

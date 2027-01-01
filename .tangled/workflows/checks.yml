@@ -1,0 +1,48 @@
+when:
+  - event: [push, manual]
+    branch: main
+  - event: pull_request
+    branch: main
+
+engine: microvm
+image: nixos-large
+
+substituters:
+  https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
+  https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
+
+environment:
+  CHECK_INPUTS: >-
+    .#checks.x86_64-linux.pre-commit.inputDerivation
+    .#checks.x86_64-linux.firefox-extension-lint.inputDerivation
+    .#checks.x86_64-linux.config-docs-current.inputDerivation
+    .#checks.x86_64-linux.cargo-test.inputDerivation
+    .#checks.x86_64-linux.cargo-clippy.inputDerivation
+
+steps:
+  - name: Fetch or build check inputs
+    command: nix build --no-link $CHECK_INPUTS
+
+  - name: Upload built inputs to Cachix
+    command: |
+      if [ -z "${CACHIX_AUTH_TOKEN:-}${CACHIX_SIGNING_KEY:-}" ]; then
+        echo "This run has no Cachix credentials, so nothing is uploaded."
+        exit 0
+      fi
+      nix build --no-link --print-out-paths $CHECK_INPUTS |
+        nix shell --inputs-from . nixpkgs#cachix --command cachix push sottomano-tangled
+
+  - name: Pre-commit hooks
+    command: nix build --no-link --print-build-logs .#checks.x86_64-linux.pre-commit
+
+  - name: Firefox extension lint
+    command: nix build --no-link --print-build-logs .#checks.x86_64-linux.firefox-extension-lint
+
+  - name: Config docs are current
+    command: nix build --no-link --print-build-logs .#checks.x86_64-linux.config-docs-current
+
+  - name: Tests
+    command: nix build --no-link --print-build-logs .#checks.x86_64-linux.cargo-test
+
+  - name: Clippy
+    command: nix build --no-link --print-build-logs .#checks.x86_64-linux.cargo-clippy
