@@ -8,6 +8,7 @@ engine: microvm
 image: nixos-large
 
 substituters:
+  https://cache.nixos.org: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
   https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
   https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
 
