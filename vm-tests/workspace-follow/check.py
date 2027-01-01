@@ -1,9 +1,19 @@
+import time
+
 start_all()
 
 try:
     with subtest("the compositor session and the bar start"):
         wait_for_compositor()
         wait_as_user("systemctl --user is-active sottomano.service", timeout=60)
+
+    with subtest("the sottomano unit stays active"):
+        time.sleep(10)
+        as_user("systemctl --user is-active sottomano.service")
+
+    if COMPOSITOR != "sway":
+        with subtest("the panel layer surface is mapped"):
+            wait_for_layer_namespace("sottomano-panel")
 
     with subtest("a window on the first workspace shows in the bar"):
         spawn_named_window("alpha")

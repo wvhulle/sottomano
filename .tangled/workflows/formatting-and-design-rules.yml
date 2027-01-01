@@ -1,0 +1,19 @@
+when:
+  - event: [push, pull_request]
+    branch: main
+  - event: manual
+
+engine: microvm
+image: nixos
+
+substituters:
+  https://cache.nixos.org: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+  https://sottomano-tangled.cachix.org: sottomano-tangled.cachix.org-1:mBivgn46NpvS0RMsYShy8tk/gYX9OC6HUsNynuibAXI=
+  https://wvhulle.cachix.org: wvhulle.cachix.org-1:heXx8DZMiRsKUx6l1TxNoF+Nmtmz66QEdsonQzc1ir0=
+
+steps:
+  - name: Fetch inputs
+    command: bash .tangled/fetch-and-cache-build-inputs.sh .#checks.x86_64-linux.pre-commit.inputDerivation
+
+  - name: Formatting and design rules
+    command: nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.pre-commit
