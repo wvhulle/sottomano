@@ -40,6 +40,7 @@ const IEC_PREFIXES: [&str; 5] = ["", "Ki", "Mi", "Gi", "Ti"];
 const METERS_PER_KILOMETER: f64 = 1000.0;
 const MILLIMETERS_PER_KILOMETER: f64 = 1_000_000.0;
 const SECONDS_PER_MINUTE: f64 = 60.0;
+const SINGLE_DIGIT_TOKEN_RATE_LIMIT: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Quantity {
@@ -354,10 +355,11 @@ impl Quantity {
 
     #[must_use]
     pub fn token_rate(rate: TokenRate) -> Self {
+        let tokens_per_second = rate.token_frequency.get::<hertz>();
         Self::measured(
-            rate.token_frequency.get::<hertz>(),
+            tokens_per_second,
             DisplayUnit::TokensPerSecond,
-            0,
+            u8::from(tokens_per_second < SINGLE_DIGIT_TOKEN_RATE_LIMIT),
         )
     }
 

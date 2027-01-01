@@ -24,12 +24,54 @@ use sottomano_surfaces::{
     shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
-    ai_usage_spend::llama_server_slots::DecodeRate, systemd_units_journal::ScopedSystemdUnit,
+    ai_usage_spend::{
+        llama_server_slots::{LlamaServer, SampledTokenRate},
+        token_quantities::TokenRate,
+    },
+    systemd_units_journal::ScopedSystemdUnit,
 };
 use sottomano_toml_config::Config;
 use uom::si::frequency::hertz;
 
 use super::{LlamaServerGroup, ServerSwitchPressed, server_readings::LlamaServerReadings};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum ShownSlotRate {
+    Decoding(TokenRate),
+    PromptProcessing(TokenRate),
+}
+
+impl Display for ShownSlotRate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let (phase_prefix, rate) = match self {
+            ShownSlotRate::Decoding(rate) => ("", rate),
+            ShownSlotRate::PromptProcessing(rate) => ("prompt ", rate),
+        };
+        let tokens_per_second = rate.token_frequency.get::<hertz>();
+        let decimal_places = usize::from(tokens_per_second < SINGLE_DIGIT_RATE_LIMIT);
+        write!(
+            formatter,
+            "{phase_prefix}{tokens_per_second:.decimal_places$} tok/s"
+        )
+    }
+}
+
+const SINGLE_DIGIT_RATE_LIMIT: f64 = 10.0;
+
+fn shown_slot_rate(server: &LlamaServer) -> Option<ShownSlotRate> {
+    let measured_rate = |sampled_rate| match sampled_rate {
+        SampledTokenRate::Measured(rate) => Some(rate),
+        SampledTokenRate::Unmeasured => None,
+    };
+    let advancing = |rate: &TokenRate| rate.token_frequency.get::<hertz>() > 0.0;
+    let decoding_rate = measured_rate(server.generation_rate);
+    let ingesting_rate = measured_rate(server.prompt_processing_rate).filter(advancing);
+    decoding_rate
+        .filter(advancing)
+        .map(ShownSlotRate::Decoding)
+        .or(ingesting_rate.map(ShownSlotRate::PromptProcessing))
+        .or(decoding_rate.map(ShownSlotRate::Decoding))
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GenerationRateSection {
@@ -54,12 +96,19 @@ impl GenerationRate {
             GenerationRateSection::Throughput,
             SectionNode::<GenerationRate>::listed("Throughput", |node, input, _config, _clock| {
                 input.servers[&node.unit].server.section(|server| {
-                    SectionBody::from(dictionary_table(match server.generation_rate {
-                        DecodeRate::Measured(rate) => {
-                            Some(LabeledValue::new("Decoding", Quantity::token_rate(rate)))
-                        }
-                        DecodeRate::Unmeasured => None,
-                    }))
+                    SectionBody::from(dictionary_table(
+                        [
+                            ("Decoding", server.generation_rate),
+                            ("Prompt processing", server.prompt_processing_rate),
+                        ]
+                        .into_iter()
+                        .filter_map(|(rate_label, sampled_rate)| match sampled_rate {
+                            SampledTokenRate::Measured(rate) => {
+                                Some(LabeledValue::new(rate_label, Quantity::token_rate(rate)))
+                            }
+                            SampledTokenRate::Unmeasured => None,
+                        }),
+                    ))
                 })
             }),
         )])
@@ -115,8 +164,7 @@ impl IndicatorNode<LlamaServerGroup> for GenerationRate {
     fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
         match input.servers[&self.unit].running_server() {
             Some(server)
-                if server.busy_slots().next().is_some()
-                    && matches!(server.generation_rate, DecodeRate::Measured(_)) =>
+                if server.busy_slots().next().is_some() && shown_slot_rate(server).is_some() =>
             {
                 Presence::Listed
             }
@@ -137,15 +185,11 @@ impl IndicatorNode<LlamaServerGroup> for GenerationRate {
         let Some(server) = input.servers[&self.unit].server.get() else {
             return ControlledValue::Absent;
         };
-        match server.generation_rate {
-            DecodeRate::Measured(rate) => ControlledValue::Uncontrolled(
-                panel_figures(
-                    &config.theme.font,
-                    format!("{:.0} tok/s", rate.token_frequency.get::<hertz>()),
-                )
-                .into(),
+        match shown_slot_rate(server) {
+            Some(shown_rate) => ControlledValue::Uncontrolled(
+                panel_figures(&config.theme.font, shown_rate.to_string()).into(),
             ),
-            DecodeRate::Unmeasured => ControlledValue::Absent,
+            None => ControlledValue::Absent,
         }
     }
 }

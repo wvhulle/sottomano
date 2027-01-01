@@ -3,8 +3,8 @@ use std::{path::PathBuf, time::Instant};
 use serde::Deserialize;
 
 use super::{
-    ChildInstance, DecodeRate, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot, LlamaSlotId,
-    LlamaTaskId, ModelFileArgument, ModelInstance, SlotAssignment, SlotTask, SlotWork,
+    ChildInstance, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot, LlamaSlotId, LlamaTaskId,
+    ModelFileArgument, ModelInstance, SampledTokenRate, SlotAssignment, SlotTask, SlotWork,
 };
 use crate::{
     ai_usage_spend::token_quantities::TokenCount,
@@ -86,7 +86,9 @@ pub(super) struct ListedSlot {
     id_task: Option<LlamaTaskId>,
     n_prompt_tokens: Option<u32>,
     #[serde(default)]
-    next_token: Vec<NextToken>,
+    n_prompt_tokens_processed: Option<u32>,
+    #[serde(default)]
+    next_token: Option<Vec<NextToken>>,
 }
 
 #[derive(Deserialize)]
@@ -96,6 +98,10 @@ struct NextToken {
 
 impl From<ListedSlot> for LlamaSlot {
     fn from(listed: ListedSlot) -> Self {
+        let processed_prompt_tokens = TokenCount {
+            token_total: u64::from(listed.n_prompt_tokens_processed.unwrap_or_default()),
+        };
+        let next_token = listed.next_token.unwrap_or_default();
         let task = listed
             .id_task
             .zip(listed.n_prompt_tokens)
@@ -105,8 +111,9 @@ impl From<ListedSlot> for LlamaSlot {
                     prompt_tokens: TokenCount {
                         token_total: u64::from(prompt_tokens),
                     },
+                    processed_prompt_tokens,
                     decoded_tokens: TokenCount {
-                        token_total: u64::from(listed.next_token.first()?.n_decoded),
+                        token_total: u64::from(next_token.first()?.n_decoded),
                     },
                 })
             })
@@ -154,7 +161,8 @@ pub(super) async fn fetch_server(
     Ok(LlamaServer {
         models,
         slots,
-        generation_rate: DecodeRate::Unmeasured,
+        generation_rate: SampledTokenRate::Unmeasured,
+        prompt_processing_rate: SampledTokenRate::Unmeasured,
         sampled_at: Instant::now(),
     })
 }
